@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../widgets/quran/mushaf_bookmark.dart';
 import '../../widgets/quran/quran_ayah_text.dart';
 import '../../db/app_database_scope.dart';
 import '../../services/app_settings.dart';
@@ -42,7 +41,7 @@ class MushafPage extends StatefulWidget {
 
   final int page;
 
-  /// Dibuka melanjutkan bacaan: pembatas tergantung di [page].
+  /// Saat melanjutkan bacaan, buka penanda atau sorot posisi terakhir.
   final bool bookmark;
 
   /// Ayat global yang disorot saat dibuka.
@@ -56,18 +55,30 @@ class _MushafPageState extends State<MushafPage> {
   QuranText? _text;
   late int _page = widget.page.clamp(1, totalPages);
   late final _pages = PageController(initialPage: _page - 1);
-  late final int _startPage = _page;
+  late int _startPage;
   late int? _selected = widget.ayah;
   Timer? _save;
-
-  /// Halaman tempat pembatas tergantung; null = sudah dibuka/dilepas.
-  late int? _bookmarkPage = widget.bookmark ? _page : null;
+  Timer? _highlightTimer;
+  int? _resumeAyah;
+  bool _showNearby = false;
+  int _reveal = 0;
 
   @override
   void initState() {
     super.initState();
+    final settings = AppSettingsScope.read(context);
+    final marked = widget.bookmark ? settings?.mushafLastMarkedAyah : null;
+    if (marked != null) _page = pageOf(marked);
+    _startPage = _page;
     QuranText.load().then((t) {
-      if (mounted) setState(() => _text = t);
+      if (!mounted) return;
+      setState(() {
+        _text = t;
+        if (widget.bookmark && _page == _startPage) {
+          _resumeAyah = marked ?? t.ayahsOnPage(_page).first.index;
+        }
+      });
+      if (_resumeAyah != null) _highlightNearby();
     });
     _remember();
   }
@@ -75,8 +86,30 @@ class _MushafPageState extends State<MushafPage> {
   @override
   void dispose() {
     _save?.cancel();
+    _highlightTimer?.cancel();
     _pages.dispose();
     super.dispose();
+  }
+
+  void _highlightNearby() {
+    _highlightTimer?.cancel();
+    setState(() => _showNearby = true);
+    _highlightTimer = Timer(const Duration(seconds: 3), () {
+      setState(() => _showNearby = false);
+    });
+  }
+
+  void _openBookmark(int ayah) {
+    final text = _text;
+    if (text == null) return;
+    final page = text.pageOfAyah(ayah);
+    setState(() {
+      _resumeAyah = ayah;
+      _startPage = page;
+      _reveal++;
+    });
+    _jumpTo(page);
+    _highlightNearby();
   }
 
   void _remember() {
@@ -171,6 +204,7 @@ class _MushafPageState extends State<MushafPage> {
   }
 
   Future<void> _onAyahTap(QuranAyah a) async {
+    final settings = AppSettingsScope.read(context);
     setState(() => _selected = a.index);
     await showModalBottomSheet<void>(
       context: context,
@@ -180,6 +214,25 @@ class _MushafPageState extends State<MushafPage> {
       builder: (sheet) => _AyahSheet(
         ayah: a,
         surah: _text!.surah(a.surah),
+        isMarked: settings?.mushafLastMarkedAyah == a.index,
+        onMark: settings == null
+            ? null
+            : () async {
+                Navigator.pop(sheet);
+                final remove = settings.mushafLastMarkedAyah == a.index;
+                setState(() => _resumeAyah = null);
+                await settings.setMushafLastMarkedAyah(remove ? null : a.index);
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      remove
+                          ? 'Penanda bacaan dihapus'
+                          : 'Akhir bacaan ditandai',
+                    ),
+                  ),
+                );
+              },
         onNote: () {
           Navigator.pop(sheet);
           showQuranNoteSheet(
@@ -218,6 +271,10 @@ class _MushafPageState extends State<MushafPage> {
     final settings = AppSettingsScope.maybeOf(context);
     final tajweed = settings?.quranTajweed ?? true;
     final font = settings?.quranFont ?? QuranFont.lpmq;
+    final marked = settings?.mushafLastMarkedAyah;
+    final resume = marked != null || (settings?.mushafBookmark ?? true)
+        ? _resumeAyah
+        : null;
     final maxFont = (settings?.readerSize ?? 28).clamp(22.0, 40.0);
     final first = text?.ayahsOnPage(_page).first;
 
@@ -244,6 +301,14 @@ class _MushafPageState extends State<MushafPage> {
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (marked != null)
+                    IconButton(
+                      tooltip: 'Buka penanda bacaan · ${formatAyah(marked)}',
+                      onPressed: text == null
+                          ? null
+                          : () => _openBookmark(marked),
+                      icon: const Icon(Icons.bookmark_rounded, color: _amber),
+                    ),
                   IconButton(
                     tooltip: 'Pergi ke',
                     onPressed: _goto,
@@ -273,8 +338,6 @@ class _MushafPageState extends State<MushafPage> {
                         case 'bookmark':
                           final on = !(settings?.mushafBookmark ?? true);
                           settings?.setMushafBookmark(on);
-                          // dinyalakan: langsung tergantung di halaman ini
-                          setState(() => _bookmarkPage = on ? _page : null);
                       }
                     },
                     itemBuilder: (_) => [
@@ -299,7 +362,7 @@ class _MushafPageState extends State<MushafPage> {
                       CheckedPopupMenuItem(
                         value: 'bookmark',
                         checked: settings?.mushafBookmark ?? true,
-                        child: const Text('Pembatas halaman'),
+                        child: const Text('Sorot posisi saat melanjutkan'),
                       ),
                       const PopupMenuDivider(),
                       const PopupMenuItem(
@@ -324,7 +387,7 @@ class _MushafPageState extends State<MushafPage> {
                         _remember();
                       },
                       itemBuilder: (context, i) {
-                        final sheet = _MushafSheet(
+                        return _MushafSheet(
                           key: ValueKey(i + 1),
                           text: text,
                           page: i + 1,
@@ -332,23 +395,11 @@ class _MushafPageState extends State<MushafPage> {
                           font: font,
                           maxFont: maxFont,
                           selected: _selected,
+                          marked: marked,
+                          resume: _page == i + 1 ? resume : null,
+                          showNearby: _showNearby,
+                          reveal: _reveal,
                           onTap: _onAyahTap,
-                        );
-                        if (i + 1 != _bookmarkPage ||
-                            !(settings?.mushafBookmark ?? true)) {
-                          return sheet;
-                        }
-                        // pembatas ikut halamannya saat digeser
-                        return Stack(
-                          children: [
-                            Positioned.fill(child: sheet),
-                            Positioned.fill(
-                              child: MushafBookmark(
-                                onRemoved: () =>
-                                    setState(() => _bookmarkPage = null),
-                              ),
-                            ),
-                          ],
                         );
                       },
                     ),
@@ -370,6 +421,10 @@ class _MushafSheet extends StatefulWidget {
     required this.font,
     required this.maxFont,
     required this.selected,
+    required this.marked,
+    required this.resume,
+    required this.showNearby,
+    required this.reveal,
     required this.onTap,
   });
 
@@ -378,7 +433,9 @@ class _MushafSheet extends StatefulWidget {
   final bool tajweed;
   final QuranFont font;
   final double maxFont;
-  final int? selected;
+  final int? selected, marked, resume;
+  final bool showNearby;
+  final int reveal;
   final ValueChanged<QuranAyah> onTap;
 
   @override
@@ -430,6 +487,7 @@ class _Token {
 
 class _MushafSheetState extends State<_MushafSheet> {
   late final List<_Block> _blocks = _makeBlocks();
+  final _resumeLine = GlobalKey();
 
   /// Kata-kata tiap blok teks, diukur sekali (per mode tajwid & font).
   final _tokens = <_TextBlock, List<_Token>>{};
@@ -441,6 +499,35 @@ class _MushafSheetState extends State<_MushafSheet> {
   double _font = 24;
   bool _scroll = false;
   Map<_TextBlock, List<List<_Token>>> _lines = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _revealResumeLine();
+  }
+
+  @override
+  void didUpdateWidget(_MushafSheet oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.resume != oldWidget.resume ||
+        widget.reveal != oldWidget.reveal) {
+      _revealResumeLine();
+    }
+  }
+
+  void _revealResumeLine() {
+    if (widget.resume == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final line = _resumeLine.currentContext;
+      if (!mounted || line == null || !_scroll) return;
+      final target = line.findRenderObject();
+      if (target == null) return;
+      Scrollable.maybeOf(
+        line,
+        axis: Axis.vertical,
+      )?.position.ensureVisible(target, alignment: 0.3);
+    });
+  }
 
   List<_Block> _makeBlocks() {
     final blocks = <_Block>[];
@@ -629,7 +716,11 @@ class _MushafSheetState extends State<_MushafSheet> {
   }
 
   Widget _tokenView(_Token t, double font) {
-    final selected = widget.selected == t.ayah.index;
+    final index = t.ayah.index;
+    final selected = widget.selected == index;
+    final marked = widget.marked == index || widget.resume == index;
+    final resume = widget.resume;
+    final nearby = resume != null && (index - resume).abs() <= 2;
     final Widget child = t.medallion
         ? _medallionView(t.ayah, font)
         : Text.rich(
@@ -651,10 +742,17 @@ class _MushafSheetState extends State<_MushafSheet> {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => widget.onTap(t.ayah),
-      child: selected
-          ? DecoratedBox(
+      child: selected || marked || nearby
+          ? AnimatedContainer(
+              duration: const Duration(milliseconds: 450),
               decoration: BoxDecoration(
-                color: const Color(0x33F59E0B),
+                color: marked
+                    ? const Color(0x66F59E0B)
+                    : selected
+                    ? const Color(0x40F59E0B)
+                    : widget.showNearby
+                    ? const Color(0x27F59E0B)
+                    : Colors.transparent,
                 borderRadius: BorderRadius.circular(4),
               ),
               child: child,
@@ -703,6 +801,9 @@ class _MushafSheetState extends State<_MushafSheet> {
   /// Satu baris: rata kanan-kiri penuh, garis tipis di bawahnya.
   Widget _lineView(List<_Token> line, double font) {
     return Container(
+      key: line.any((t) => t.medallion && t.ayah.index == widget.resume)
+          ? _resumeLine
+          : null,
       height: font * _lineHeight,
       decoration: const BoxDecoration(
         border: Border(
@@ -928,12 +1029,16 @@ class _AyahSheet extends StatelessWidget {
   const _AyahSheet({
     required this.ayah,
     required this.surah,
+    required this.isMarked,
+    required this.onMark,
     required this.onNote,
     required this.onLog,
   });
 
   final QuranAyah ayah;
   final QuranSurah surah;
+  final bool isMarked;
+  final VoidCallback? onMark;
   final VoidCallback onNote, onLog;
 
   @override
@@ -994,6 +1099,18 @@ class _AyahSheet extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
+                if (onMark != null)
+                  FilledButton.tonalIcon(
+                    onPressed: onMark,
+                    icon: Icon(
+                      isMarked
+                          ? Icons.bookmark_remove_outlined
+                          : Icons.bookmark_add_outlined,
+                    ),
+                    label: Text(
+                      isMarked ? 'Hapus penanda' : 'Tandai akhir bacaan',
+                    ),
+                  ),
                 FilledButton.tonalIcon(
                   onPressed: onNote,
                   icon: const Icon(Icons.edit_note_rounded),

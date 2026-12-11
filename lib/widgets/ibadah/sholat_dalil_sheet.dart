@@ -115,8 +115,9 @@ Future<void> showHutangSholatSheet(BuildContext context) => _show(
     const _Steps([
       'Isi sendiri sesuai perkiraanmu; boleh dikira-kira, lalu dikoreksi '
           'kapan saja.',
-      '"Bayar 1" mencatat satu sholat yang kamu qadha - biasanya sesudah '
-          'sholat wajib atau di waktu senggang.',
+      'Pilih "Bayar qadha" dan masukkan jumlah sholat yang sudah kamu '
+          'qadha. Untuk hutang dari catatan, tanggal asalnya otomatis '
+          'ditandai sudah diqadha.',
       'Sholat yang tidak tercatat di checklist belum tentu terlewat; '
           'karena itu aplikasi hanya menawarkannya, kamu yang memilih.',
     ]),

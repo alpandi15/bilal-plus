@@ -18,11 +18,27 @@ class HomeWidgetInfo {
   final String provider;
   final String title, size, detail;
 
-  String get preview =>
-      'assets/widgets/${const {'PrayerWidgetProvider': 'jadwal-sholat', 'IbadahWidgetProvider': 'ibadah', 'QuranWidgetProvider': 'quran', 'SemangatWidgetProvider': 'semangat', 'HafalanWidgetProvider': 'hafalan', 'AyatWidgetProvider': 'ayat', 'RamadanWidgetProvider': 'ramadan'}[provider]}.webp';
+  static const _previewNames = {
+    'PrayerWidgetProvider': 'jadwal-sholat',
+    'HijriClockWidgetProvider': 'jam-hijriah',
+    'IbadahWidgetProvider': 'ibadah',
+    'QuranWidgetProvider': 'quran',
+    'SemangatWidgetProvider': 'semangat',
+    'HafalanWidgetProvider': 'hafalan',
+    'AyatWidgetProvider': 'ayat',
+    'RamadanWidgetProvider': 'ramadan',
+  };
+
+  String get preview => 'assets/widgets/${_previewNames[provider]}.webp';
 }
 
 const homeWidgets = [
+  HomeWidgetInfo(
+    'HijriClockWidgetProvider',
+    'Jam Hijriah',
+    '4x3',
+    'Jam, tanggal Masehi dan Hijriah, ayat harian, serta hitung mundur sholat.',
+  ),
   HomeWidgetInfo(
     'PrayerWidgetProvider',
     'Jadwal Sholat',

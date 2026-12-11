@@ -82,6 +82,7 @@ enum PrayerState {
   jamak,
   uzur,
   qadha,
+  qadhaDebt,
 
   /// tercentang tanpa jam (pencatatan waktu mati)
   untimed,
@@ -108,6 +109,7 @@ class PrayerRow {
     this.jamaah,
     this.qashar = false,
     this.reason,
+    this.qadhaPaidOn,
   });
 
   final String key, name;
@@ -119,6 +121,7 @@ class PrayerRow {
   final bool? jamaah;
   final bool qashar;
   final String? reason;
+  final String? qadhaPaidOn;
 
   bool get done => switch (state) {
     PrayerState.onTime ||
@@ -126,6 +129,7 @@ class PrayerRow {
     PrayerState.jamak ||
     PrayerState.uzur ||
     PrayerState.qadha ||
+    PrayerState.qadhaDebt ||
     PrayerState.untimed => true,
     _ => false,
   };
@@ -395,6 +399,17 @@ DailyReport buildDailyReport(
       continue;
     }
     if (log != null && log.value > 0) {
+      if (log.qadhaPaidOn case final paidOn?) {
+        rows.add(
+          PrayerRow(
+            key: i.key,
+            name: i.name,
+            state: PrayerState.qadhaDebt,
+            qadhaPaidOn: paidOn,
+          ),
+        );
+        continue;
+      }
       final at = log.prayedAt;
       if (at == null || window == null) {
         rows.add(

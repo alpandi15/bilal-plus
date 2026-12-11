@@ -7,14 +7,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rindu_ramadan/services/home_widget_service_io.dart';
 
 /// Memastikan sinkronisasi widget layar utama benar-benar menghasilkan
-/// jadwal 7 hari + atlas langit (6 varian x [atlasFrames] frame PNG) -
+/// jadwal kemarin dan 7 hari sejak hari ini + atlas langit.
 /// channel `home_widget` & `path_provider` dipalsukan supaya bisa jalan di
 /// mesin uji. Folder keluarannya bisa dipakai memeriksa gambar secara
 /// visual: set env ATLAS_OUT_DIR.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('sync widget menulis jadwal 7 hari & merender atlas langit', () async {
+  test('sync widget menulis jadwal kemarin dan 7 hari ke depan', () async {
     final outDir =
         Platform.environment['ATLAS_OUT_DIR'] ??
         Directory.systemTemp.createTempSync('atlas').path;
@@ -50,10 +50,15 @@ void main() {
     final json = jsonDecode(store['schedule_json'] as String) as Map;
     expect(json['tz'], 'WIB');
     expect(json['tzId'], 'Asia/Jakarta');
-    expect((json['days'] as List).length, 7);
-    expect((json['days'] as List).first, contains('fajr'));
-    expect((json['days'] as List).first['hijri'], contains(' H'));
-    expect((json['days'] as List).first['hijriAfterMaghrib'], contains(' H'));
+    final days = (json['days'] as List).cast<Map>();
+    expect(days, hasLength(8));
+    final yesterday = DateTime.parse('${days[0]['date']}T00:00:00Z');
+    final today = DateTime.parse('${days[1]['date']}T00:00:00Z');
+    expect(today.difference(yesterday), const Duration(days: 1));
+    expect(days.first, contains('isha'));
+    expect(days[1], contains('fajr'));
+    expect(days[1]['hijri'], contains(' H'));
+    expect(days[1]['hijriAfterMaghrib'], contains(' H'));
     expect(store['sky_atlas_version'], isNotNull);
 
     // Ramadan untuk widget hitung mundur: 3 berurutan (termasuk yang baru

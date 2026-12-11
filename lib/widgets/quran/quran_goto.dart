@@ -531,7 +531,9 @@ Future<void> continueQuran(BuildContext context) async {
       MaterialPageRoute<void>(
         builder: (_) => MushafPage(
           page: settings?.quranLastPage ?? 1,
-          bookmark: settings?.quranLastPage != null,
+          bookmark:
+              settings?.quranLastPage != null ||
+              settings?.mushafLastMarkedAyah != null,
         ),
       ),
     );
@@ -562,6 +564,7 @@ Future<void> showQuranModeSheet(BuildContext context) => showModalBottomSheet(
     final settings = AppSettingsScope.read(context);
     final lastRead = settings?.quranLastRead;
     final lastPage = settings?.quranLastPage;
+    final marked = settings?.mushafLastMarkedAyah;
     void open(Widget page) {
       Navigator.pop(sheet);
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
@@ -602,11 +605,18 @@ Future<void> showQuranModeSheet(BuildContext context) => showModalBottomSheet(
               colors: const [Color(0xFFD9485F), Color(0xFF9F1239)],
               title: "Qur'an Indonesia (Mushaf)",
               detail: 'Per halaman seperti mushaf cetak · 604 halaman',
-              last: lastPage == null ? null : 'Terakhir: halaman $lastPage',
+              last: marked != null
+                  ? 'Penanda: ${formatAyah(marked)}'
+                  : lastPage == null
+                  ? null
+                  : 'Terakhir: halaman $lastPage',
               onTap: () {
                 settings?.setQuranMode(mushaf: true);
                 open(
-                  MushafPage(page: lastPage ?? 1, bookmark: lastPage != null),
+                  MushafPage(
+                    page: lastPage ?? 1,
+                    bookmark: lastPage != null || marked != null,
+                  ),
                 );
               },
             ),

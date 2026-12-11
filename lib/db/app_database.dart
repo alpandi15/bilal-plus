@@ -1,3 +1,6 @@
+import 'dart:collection';
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
@@ -112,6 +115,9 @@ class IbadahLogs extends Table {
   /// Sholat Dzuhur di hari Jumat (laki-laki): true = sholat Jumat, false =
   /// Dzuhur (musafir / uzur). null = bukan hari Jumat / catatan lama.
   BoolColumn get jumat => boolean().nullable()();
+
+  /// Tanggal pembayaran untuk qadha yang dicatat dari buku hutang sholat.
+  TextColumn get qadhaPaidOn => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {date, itemId};
@@ -257,6 +263,53 @@ class SholatQadhaEntries extends Table {
   TextColumn get date => text().nullable()();
   TextColumn get note => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
+
+  /// Tanggal catatan yang dilunasi pembayaran ini. Daftar kosong berarti
+  /// pembayaran manual, null berarti pembayaran lama tanpa rincian alokasi.
+  TextColumn get recordDates =>
+      text().map(const _QadhaRecordDates()).nullable()();
+}
+
+class _QadhaRecordDates extends TypeConverter<List<String>, String> {
+  const _QadhaRecordDates();
+
+  @override
+  List<String> fromSql(String fromDb) =>
+      (jsonDecode(fromDb) as List).cast<String>();
+
+  @override
+  String toSql(List<String> value) => jsonEncode(value);
+}
+
+/// Rinci sisa catatan agar pembayaran baru dapat menyebut tanggal asalnya.
+/// Pembayaran lama dialokasikan menurut urutan buku besar dan tidak mengubah log.
+({Set<String> records, int manual}) _sholatQadhaBalance(
+  List<SholatQadhaEntry> entries,
+) {
+  final records = SplayTreeSet<String>();
+  final seen = <String>{};
+  var manual = 0;
+  for (final e in entries) {
+    final date = e.date;
+    final dates = e.recordDates;
+    if (e.count > 0) {
+      manual += e.count;
+      if (e.source == 'catatan' && date != null && seen.add(date)) {
+        records.add(date);
+        manual--;
+      }
+    } else if (dates != null) {
+      records.removeAll(dates);
+      manual += e.count + dates.length;
+    } else {
+      final fromManual = (-e.count).clamp(0, manual < 0 ? 0 : manual);
+      final rest = -e.count - fromManual;
+      final covered = records.take(rest).toList();
+      records.removeAll(covered);
+      manual += e.count + covered.length;
+    }
+  }
+  return (records: records, manual: manual);
 }
 
 @DriftDatabase(
@@ -288,7 +341,7 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 12;
+  int get schemaVersion => 13;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -375,6 +428,21 @@ class AppDatabase extends _$AppDatabase {
         ).map((r) => r.read<String>('name')).get();
         if (!cols.contains('reason')) {
           await m.addColumn(dayStatuses, dayStatuses.reason);
+        }
+      }
+      if (from < 13) {
+        final logColumns = await customSelect(
+          "SELECT name FROM pragma_table_info('ibadah_logs')",
+        ).map((r) => r.read<String>('name')).get();
+        if (!logColumns.contains('qadha_paid_on')) {
+          await m.addColumn(ibadahLogs, ibadahLogs.qadhaPaidOn);
+        }
+        // Migrasi v10 bisa sudah membuat tabel dengan skema terbaru.
+        final debtColumns = await customSelect(
+          "SELECT name FROM pragma_table_info('sholat_qadha_entries')",
+        ).map((r) => r.read<String>('name')).get();
+        if (!debtColumns.contains('record_dates')) {
+          await m.addColumn(sholatQadhaEntries, sholatQadhaEntries.recordDates);
         }
       }
     },
@@ -761,8 +829,24 @@ class IbadahDao extends DatabaseAccessor<AppDatabase> with _$IbadahDaoMixin {
           ]))
           .watch();
 
-  Future<List<SholatQadhaEntry>> sholatQadhaEntriesAll() =>
-      select(sholatQadhaEntries).get();
+  Future<List<SholatQadhaEntry>> sholatQadhaEntriesAll() => (select(
+    sholatQadhaEntries,
+  )..orderBy([(e) => OrderingTerm.asc(e.id)])).get();
+
+  Future<List<SholatQadhaEntry>> _entriesForPrayer(String prayer) =>
+      (select(sholatQadhaEntries)
+            ..where((e) => e.prayer.equals(prayer))
+            ..orderBy([(e) => OrderingTerm.asc(e.id)]))
+          .get();
+
+  Future<IbadahItem?> _sholatItem(String prayer) =>
+      (select(ibadahItems)..where(
+            (i) => i.key.equals(prayer) & i.groupKey.equals(sholatWajibGroup),
+          ))
+          .getSingleOrNull();
+
+  Expression<bool> _matchesLog(IbadahLogs log, String date, int itemId) =>
+      log.date.equals(date) & log.itemId.equals(itemId);
 
   /// Sisa hutang per waktu sholat (tanpa nilai negatif).
   Future<Map<String, int>> sholatQadhaRemaining() async {
@@ -777,14 +861,36 @@ class IbadahDao extends DatabaseAccessor<AppDatabase> with _$IbadahDaoMixin {
   }
 
   /// Tambah hutang [count] sholat [prayer].
-  Future<void> addSholatQadha(
+  Future<bool> addSholatQadha(
     String prayer,
     int count, {
     String source = 'manual',
     String? date,
     String? note,
-  }) async {
-    if (count <= 0) return;
+  }) => transaction(() async {
+    if (count <= 0) return false;
+    if (source == 'catatan') {
+      final item = await _sholatItem(prayer);
+      if (date == null || item == null || count != 1) return false;
+      final already =
+          await (select(sholatQadhaEntries)
+                ..where(
+                  (e) =>
+                      e.prayer.equals(prayer) &
+                      e.source.equals(source) &
+                      e.date.equals(date),
+                )
+                ..limit(1))
+              .getSingleOrNull();
+      if (already != null) return false;
+      final log = await (select(
+        ibadahLogs,
+      )..where((l) => _matchesLog(l, date, item.id))).getSingleOrNull();
+      if ((log?.value ?? 0) > 0 ||
+          (await excusedDates(date, date)).isNotEmpty) {
+        return false;
+      }
+    }
     await into(sholatQadhaEntries).insert(
       SholatQadhaEntriesCompanion.insert(
         prayer: prayer,
@@ -795,7 +901,8 @@ class IbadahDao extends DatabaseAccessor<AppDatabase> with _$IbadahDaoMixin {
         createdAt: DateTime.now(),
       ),
     );
-  }
+    return true;
+  });
 
   /// Bayar [count] sholat [prayer] pada [date] - tidak melebihi sisa hutang.
   /// Mengembalikan jumlah yang benar-benar dibayar.
@@ -804,16 +911,41 @@ class IbadahDao extends DatabaseAccessor<AppDatabase> with _$IbadahDaoMixin {
     int count, {
     required String date,
   }) => transaction(() async {
-    final left = (await sholatQadhaRemaining())[prayer] ?? 0;
+    final entries = await _entriesForPrayer(prayer);
+    final left = entries
+        .fold(0, (sum, entry) => sum + entry.count)
+        .clamp(0, 1 << 30);
     final pay = count.clamp(0, left);
     if (pay == 0) return 0;
+    final dates = _sholatQadhaBalance(entries).records.take(pay).toList();
+    final item = dates.isEmpty ? null : await _sholatItem(prayer);
+    final now = DateTime.now();
+    if (item != null) {
+      for (final originalDate in dates) {
+        final log =
+            await (select(ibadahLogs)
+                  ..where((l) => _matchesLog(l, originalDate, item.id)))
+                .getSingleOrNull();
+        if ((log?.value ?? 0) > 0) continue;
+        await into(ibadahLogs).insertOnConflictUpdate(
+          IbadahLogsCompanion.insert(
+            date: originalDate,
+            itemId: item.id,
+            value: 1,
+            qadhaPaidOn: Value(date),
+            updatedAt: now,
+          ),
+        );
+      }
+    }
     await into(sholatQadhaEntries).insert(
       SholatQadhaEntriesCompanion.insert(
         prayer: prayer,
         count: -pay,
         source: 'bayar',
         date: Value(date),
-        createdAt: DateTime.now(),
+        recordDates: Value(dates),
+        createdAt: now,
       ),
     );
     return pay;
@@ -829,8 +961,45 @@ class IbadahDao extends DatabaseAccessor<AppDatabase> with _$IbadahDaoMixin {
     return row.read<int>('n');
   }
 
-  Future<void> deleteSholatQadha(int id) =>
-      (delete(sholatQadhaEntries)..where((e) => e.id.equals(id))).go();
+  /// Batalkan perubahan dan catatan otomatisnya. Penambahan yang sudah
+  /// dibayar hanya dapat dihapus setelah pembayarannya dibatalkan.
+  Future<bool> deleteSholatQadha(int id) => transaction(() async {
+    final entry = await (select(
+      sholatQadhaEntries,
+    )..where((e) => e.id.equals(id))).getSingleOrNull();
+    if (entry == null) return false;
+    if (entry.count > 0) {
+      final entries = await _entriesForPrayer(entry.prayer);
+      final balance = _sholatQadhaBalance(entries);
+      final left = entries.fold(0, (sum, e) => sum + e.count);
+      final available = entry.source == 'catatan' && entry.date != null
+          ? balance.records.contains(entry.date)
+          : balance.manual >= entry.count;
+      if (left < entry.count || !available) return false;
+    }
+
+    final dates = entry.recordDates ?? const <String>[];
+    final item = dates.isEmpty ? null : await _sholatItem(entry.prayer);
+    final paidOn = entry.date;
+    if (item != null && paidOn != null) {
+      for (final date in dates) {
+        Expression<bool> matches(IbadahLogs l) =>
+            _matchesLog(l, date, item.id) & l.qadhaPaidOn.equals(paidOn);
+        await (delete(
+          ibadahLogs,
+        )..where((l) => matches(l) & l.note.isNull())).go();
+        await (update(ibadahLogs)..where(matches)).write(
+          IbadahLogsCompanion(
+            value: const Value(0),
+            qadhaPaidOn: const Value(null),
+            updatedAt: Value(DateTime.now()),
+          ),
+        );
+      }
+    }
+    await (delete(sholatQadhaEntries)..where((e) => e.id.equals(id))).go();
+    return true;
+  });
 
   Stream<void> watchSholatQadhaChanges() =>
       watchTables(attachedDatabase, {sholatQadhaEntries});
@@ -990,6 +1159,7 @@ class IbadahDao extends DatabaseAccessor<AppDatabase> with _$IbadahDaoMixin {
         place: place == null ? const Value.absent() : Value(place),
         jamaah: jamaah == null ? const Value.absent() : Value(jamaah),
         qadhaReason: qadhaReason,
+        qadhaPaidOn: const Value(null),
         qashar: qashar,
         jamak: jamak,
         jumat: jumat,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../db/app_database.dart';
 import '../db/app_database_scope.dart';
@@ -9,6 +10,7 @@ import '../utils/date_key.dart';
 import '../widgets/ibadah/sholat_dalil_sheet.dart';
 import '../widgets/report/insight_widgets.dart' show longDate;
 import '../widgets/sub_header.dart';
+import 'ibadah_page.dart';
 
 const _amber = Color(0xFFB45309);
 const _stone = Color(0xFF44403C);
@@ -16,14 +18,29 @@ const _muted = Color(0xFF78716C);
 const _line = Color(0xFFF1E4CF);
 const _teal = Color(0xFF0F766E);
 
-/// Hutang sholat (qadha) yang dicicil: sisa per waktu, tombol "Bayar 1",
-/// penambahan manual atau dari catatan yang dipilih sendiri, dan riwayat.
-class HutangSholatPage extends StatelessWidget {
+/// Sisa hutang tiap waktu, pembayaran qadha, dan riwayat catatan asal.
+class HutangSholatPage extends StatefulWidget {
   const HutangSholatPage({super.key});
 
   @override
+  State<HutangSholatPage> createState() => _HutangSholatPageState();
+}
+
+class _HutangSholatPageState extends State<HutangSholatPage> {
+  IbadahDao? _dao;
+  Stream<List<SholatQadhaEntry>>? _entries;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final dao = AppDatabaseScope.of(context).ibadahDao;
+    if (_dao == dao) return;
+    _dao = dao;
+    _entries = dao.watchSholatQadha();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final db = AppDatabaseScope.of(context);
     final location = UserLocationScope.of(context).location;
     final today = dateKey(
       calc.todayInZone(calc.timezoneFromLongitude(location.long)),
@@ -34,7 +51,7 @@ class HutangSholatPage extends StatelessWidget {
         children: [
           SubHeader(
             title: 'Hutang Sholat',
-            subtitle: 'Cicil qadha sedikit demi sedikit',
+            subtitle: 'Sisa, pembayaran, dan riwayat qadha',
             trailing: IconButton(
               tooltip: 'Tentang hutang sholat',
               onPressed: () => showHutangSholatSheet(context),
@@ -43,8 +60,16 @@ class HutangSholatPage extends StatelessWidget {
           ),
           Expanded(
             child: StreamBuilder<List<SholatQadhaEntry>>(
-              stream: db.ibadahDao.watchSholatQadha(),
+              stream: _entries,
               builder: (context, snap) {
+                if (snap.hasError) {
+                  return const Center(
+                    child: Text('Riwayat qadha gagal dimuat.'),
+                  );
+                }
+                if (!snap.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
                 final entries = snap.data ?? const <SholatQadhaEntry>[];
                 final debt = sholatDebt(entries, today: today);
                 return ListView(
@@ -61,11 +86,11 @@ class HutangSholatPage extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            _Summary(debt: debt, today: today),
-                            const SizedBox(height: 14),
-                            _PrayerRows(debt: debt, today: today),
+                            _Summary(debt: debt),
                             const SizedBox(height: 14),
                             _Actions(today: today),
+                            const SizedBox(height: 14),
+                            _PrayerRows(debt: debt, today: today),
                             if (entries.isNotEmpty) ...[
                               const SizedBox(height: 18),
                               _History(entries: entries),
@@ -86,9 +111,8 @@ class HutangSholatPage extends StatelessWidget {
 }
 
 class _Summary extends StatelessWidget {
-  const _Summary({required this.debt, required this.today});
+  const _Summary({required this.debt});
   final SholatDebt debt;
-  final String today;
 
   @override
   Widget build(BuildContext context) {
@@ -194,9 +218,33 @@ class _PrayerRows extends StatelessWidget {
   final SholatDebt debt;
   final String today;
 
+  Future<void> _pay(BuildContext context, String prayer) async {
+    final dao = AppDatabaseScope.of(context).ibadahDao;
+    final name = hutangPrayerNames[prayer]!;
+    final left = debt.remaining[prayer] ?? 0;
+    final count = await showDialog<int>(
+      context: context,
+      builder: (_) => _PaymentDialog(prayer: name, remaining: left),
+    );
+    if (count == null || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final paid = await dao.paySholatQadha(prayer, count, date: today);
+    if (!messenger.mounted) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            paid == 0
+                ? 'Hutang $name sudah lunas.'
+                : '$paid qadha $name tercatat.',
+          ),
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final db = AppDatabaseScope.of(context);
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -234,14 +282,8 @@ class _PrayerRows extends StatelessWidget {
                     style: TextButton.styleFrom(foregroundColor: _teal),
                     onPressed: (debt.remaining[p] ?? 0) == 0
                         ? null
-                        : () async {
-                            await db.ibadahDao.paySholatQadha(
-                              p,
-                              1,
-                              date: today,
-                            );
-                          },
-                    child: const Text('Bayar 1'),
+                        : () => _pay(context, p),
+                    child: const Text('Bayar qadha'),
                   ),
                 ],
               ),
@@ -249,6 +291,63 @@ class _PrayerRows extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+class _PaymentDialog extends StatefulWidget {
+  const _PaymentDialog({required this.prayer, required this.remaining});
+
+  final String prayer;
+  final int remaining;
+
+  @override
+  State<_PaymentDialog> createState() => _PaymentDialogState();
+}
+
+class _PaymentDialogState extends State<_PaymentDialog> {
+  int? _count = 1;
+
+  @override
+  Widget build(BuildContext context) {
+    final count = _count;
+    final valid = count != null && count > 0 && count <= widget.remaining;
+    return AlertDialog(
+      title: Text('Bayar qadha ${widget.prayer}'),
+      scrollable: true,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Sisa ${widget.remaining}. Catatan dari tanggal paling lama diisi lebih dulu.',
+          ),
+          if (widget.remaining > 1) ...[
+            const SizedBox(height: 12),
+            TextFormField(
+              initialValue: '1',
+              decoration: InputDecoration(
+                labelText: 'Jumlah yang sudah diqadha',
+                errorText: valid ? null : 'Masukkan 1–${widget.remaining}',
+              ),
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              onChanged: (value) =>
+                  setState(() => _count = int.tryParse(value)),
+            ),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          onPressed: valid ? () => Navigator.pop(context, count) : null,
+          child: const Text('Catat pembayaran'),
+        ),
+      ],
     );
   }
 }
@@ -291,9 +390,11 @@ class _Actions extends StatelessWidget {
     );
     if (result == null || result.$2 <= 0) return;
     final (prayer, n) = result;
-    for (final p in prayer == null ? hutangPrayers : [prayer]) {
-      await db.ibadahDao.addSholatQadha(p, n);
-    }
+    await db.transaction(() async {
+      for (final p in prayer == null ? hutangPrayers : [prayer]) {
+        await db.ibadahDao.addSholatQadha(p, n);
+      }
+    });
   }
 
   Future<void> _fromRecords(BuildContext context) async {
@@ -318,14 +419,30 @@ class _Actions extends StatelessWidget {
       builder: (_) => _MissedSheet(missed: missed),
     );
     if (picked == null) return;
-    for (final m in picked) {
-      await db.ibadahDao.addSholatQadha(
-        m.prayer,
-        1,
-        source: 'catatan',
-        date: m.date,
-      );
-    }
+    final added = await db.transaction(() async {
+      var added = 0;
+      for (final m in picked) {
+        if (await db.ibadahDao.addSholatQadha(
+          m.prayer,
+          1,
+          source: 'catatan',
+          date: m.date,
+        )) {
+          added++;
+        }
+      }
+      return added;
+    });
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          added == 0
+              ? 'Catatan yang dipilih sudah tercatat.'
+              : '$added hutang ditambahkan dari catatan.',
+        ),
+      ),
+    );
   }
 }
 
@@ -483,8 +600,8 @@ class _MissedSheetState extends State<_MissedSheet> {
                       ? 'Tidak ada sholat yang belum tercatat dalam 60 hari '
                             'terakhir (hari berhalangan dilewati).'
                       : 'Sholat yang belum tercatat dalam 60 hari terakhir. '
-                            'Belum tercatat belum tentu terlewat - centang '
-                            'hanya yang memang ingin kamu qadha.',
+                            'Pilih yang memang terlewat. Saat dibayar, '
+                            'tanggal asalnya otomatis ditandai sudah diqadha.',
                   style: const TextStyle(
                     fontSize: 12,
                     height: 1.4,
@@ -495,29 +612,32 @@ class _MissedSheetState extends State<_MissedSheet> {
             ),
           ),
           Expanded(
-            child: ListView(
+            child: ListView.builder(
               controller: scroll,
-              children: [
-                for (final x in m.reversed)
-                  CheckboxListTile(
-                    dense: true,
-                    activeColor: _amber,
-                    value: _picked.contains(x),
-                    onChanged: (v) => setState(
-                      () => v == true ? _picked.add(x) : _picked.remove(x),
-                    ),
-                    title: Text(
-                      '${hutangPrayerNames[x.prayer]} · ${longDate(x.date)}',
-                    ),
+              itemCount: m.length,
+              itemBuilder: (context, index) {
+                final x = m[m.length - 1 - index];
+                return CheckboxListTile(
+                  dense: true,
+                  activeColor: _amber,
+                  value: _picked.contains(x),
+                  onChanged: (v) => setState(
+                    () => v == true ? _picked.add(x) : _picked.remove(x),
                   ),
-              ],
+                  title: Text(
+                    '${hutangPrayerNames[x.prayer]} · ${longDate(x.date)}',
+                  ),
+                );
+              },
             ),
           ),
           if (m.isNotEmpty)
             SafeArea(
               child: Padding(
                 padding: const EdgeInsets.all(16),
-                child: Row(
+                child: Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: 8,
                   children: [
                     TextButton(
                       onPressed: () => setState(() {
@@ -531,7 +651,6 @@ class _MissedSheetState extends State<_MissedSheet> {
                             : 'Pilih semua',
                       ),
                     ),
-                    const Spacer(),
                     FilledButton(
                       style: FilledButton.styleFrom(backgroundColor: _amber),
                       onPressed: _picked.isEmpty
@@ -549,24 +668,98 @@ class _MissedSheetState extends State<_MissedSheet> {
   }
 }
 
-class _History extends StatelessWidget {
+class _History extends StatefulWidget {
   const _History({required this.entries});
   final List<SholatQadhaEntry> entries;
+
+  @override
+  State<_History> createState() => _HistoryState();
+}
+
+class _HistoryState extends State<_History> {
+  int _limit = 30;
 
   String _label(SholatQadhaEntry e) {
     final name = hutangPrayerNames[e.prayer] ?? e.prayer;
     final n = e.count.abs();
     return switch (e.source) {
-      'bayar' => 'Bayar $n $name',
-      'catatan' => '+$n $name (dari catatan ${longDate(e.date ?? '')})',
-      _ => '+$n $name',
+      'bayar' => '$n qadha $name dibayar',
+      'catatan' => '+$n $name dari catatan',
+      _ => '+$n $name manual',
     };
+  }
+
+  Future<void> _openRecord(SholatQadhaEntry e) async {
+    final dates = e.source == 'catatan'
+        ? [if (e.date case final date?) date]
+        : e.recordDates ?? const <String>[];
+    if (dates.isEmpty) return;
+    final date = dates.length == 1
+        ? dates.single
+        : await showModalBottomSheet<String>(
+            context: context,
+            showDragHandle: true,
+            builder: (context) => SafeArea(
+              child: ListView.builder(
+                itemCount: dates.length,
+                itemBuilder: (context, i) => ListTile(
+                  leading: const Icon(Icons.event_note_outlined),
+                  title: Text(longDate(dates[i])),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.pop(context, dates[i]),
+                ),
+              ),
+            ),
+          );
+    if (date == null || !mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => IbadahPage(initialDate: date)),
+    );
+  }
+
+  Future<void> _undo(SholatQadhaEntry entry) async {
+    final dao = AppDatabaseScope.of(context).ibadahDao;
+    final paid = entry.count < 0;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(paid ? 'Batalkan pembayaran?' : 'Hapus penambahan hutang?'),
+        content: Text(
+          paid && (entry.recordDates?.isNotEmpty ?? false)
+              ? 'Hutang kembali terbuka dan tanda qadha otomatis di tanggal asal dihapus.'
+              : _label(entry),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Kembali'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(paid ? 'Batalkan bayar' : 'Hapus hutang'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    final removed = await dao.deleteSholatQadha(entry.id);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          removed
+              ? paid
+                    ? 'Pembayaran dibatalkan.'
+                    : 'Hutang dihapus.'
+              : 'Hutang sudah dibayar. Batalkan pembayarannya dulu.',
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final db = AppDatabaseScope.of(context);
-    final shown = entries.take(30);
+    final shown = widget.entries.take(_limit);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -594,6 +787,11 @@ class _History extends StatelessWidget {
                 if (i > 0) const Divider(height: 1, color: _line),
                 ListTile(
                   dense: true,
+                  onTap:
+                      e.source == 'catatan' ||
+                          (e.recordDates?.isNotEmpty ?? false)
+                      ? () => _openRecord(e)
+                      : null,
                   title: Text(
                     _label(e),
                     style: TextStyle(
@@ -603,19 +801,29 @@ class _History extends StatelessWidget {
                     ),
                   ),
                   subtitle: Text(
-                    longDate(dateKey(e.createdAt)),
+                    '${longDate(e.date ?? dateKey(e.createdAt))}'
+                    '${(e.recordDates?.isNotEmpty ?? false) ? ' · ${e.recordDates!.length} catatan asal' : ''}',
                     style: const TextStyle(fontSize: 11, color: _muted),
                   ),
                   trailing: IconButton(
-                    tooltip: 'Batalkan',
+                    tooltip: e.count < 0
+                        ? 'Batalkan pembayaran'
+                        : 'Hapus penambahan',
                     icon: const Icon(Icons.undo_rounded, size: 20),
-                    onPressed: () => db.ibadahDao.deleteSholatQadha(e.id),
+                    onPressed: () => _undo(e),
                   ),
                 ),
               ],
             ],
           ),
         ),
+        if (widget.entries.length > _limit)
+          Center(
+            child: TextButton(
+              onPressed: () => setState(() => _limit += 30),
+              child: const Text('Tampilkan riwayat lainnya'),
+            ),
+          ),
       ],
     );
   }

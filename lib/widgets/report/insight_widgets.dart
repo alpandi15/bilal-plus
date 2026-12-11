@@ -469,6 +469,7 @@ Color prayerColor(PrayerState s) => switch (s) {
   PrayerState.jamak => sholatStatusColor[SholatStatus.jamak]!,
   PrayerState.uzur => sholatStatusColor[SholatStatus.uzur]!,
   PrayerState.qadha => sholatStatusColor[SholatStatus.qadha]!,
+  PrayerState.qadhaDebt => const Color(0xFF0F766E),
   PrayerState.untimed => const Color(0xFFD6A93E),
   PrayerState.ongoing => _amber,
   PrayerState.upcoming => const Color(0xFFA8A29E),
@@ -482,6 +483,7 @@ String prayerLabel(PrayerRow p) => switch (p.state) {
   PrayerState.jamak => 'Jamak',
   PrayerState.uzur => 'Qadha (uzur)',
   PrayerState.qadha => 'Qadha',
+  PrayerState.qadhaDebt => 'Diqadha',
   PrayerState.untimed => 'Tercatat',
   PrayerState.ongoing => 'Sampai ${p.until ?? ''}',
   PrayerState.upcoming => 'Belum masuk',
@@ -492,7 +494,9 @@ String prayerLabel(PrayerRow p) => switch (p.state) {
 IconData prayerIcon(PrayerState s) => switch (s) {
   PrayerState.onTime || PrayerState.jamak => Icons.check_rounded,
   PrayerState.late || PrayerState.untimed => Icons.check_rounded,
-  PrayerState.uzur || PrayerState.qadha => Icons.history_rounded,
+  PrayerState.uzur ||
+  PrayerState.qadha ||
+  PrayerState.qadhaDebt => Icons.history_rounded,
   PrayerState.ongoing => Icons.hourglass_top_rounded,
   PrayerState.upcoming => Icons.more_horiz_rounded,
   PrayerState.missed => Icons.close_rounded,
@@ -568,6 +572,11 @@ class PrayerStrip extends StatelessWidget {
                       if (p.time != null)
                         Text(
                           p.time!,
+                          style: const TextStyle(fontSize: 9.5, color: _muted),
+                        ),
+                      if (p.qadhaPaidOn case final date?)
+                        Text(
+                          formatDayMonth(date),
                           style: const TextStyle(fontSize: 9.5, color: _muted),
                         ),
                       if (p.done && p.jamaah != null || p.qashar)

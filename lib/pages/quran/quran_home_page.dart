@@ -80,7 +80,9 @@ class _QuranHomePageState extends State<QuranHomePage> {
                       MaterialPageRoute<void>(
                         builder: (_) => MushafPage(
                           page: s?.quranLastPage ?? 1,
-                          bookmark: s?.quranLastPage != null,
+                          bookmark:
+                              s?.quranLastPage != null ||
+                              s?.mushafLastMarkedAyah != null,
                         ),
                       ),
                     );

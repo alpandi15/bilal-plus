@@ -2,6 +2,7 @@ package com.rinduramadan.app
 
 import org.json.JSONObject
 import java.util.Calendar
+import java.util.Locale
 import java.util.TimeZone
 
 /** Enam waktu yang tampil di kartu, urut. Padanan `cardPrayers`. */
@@ -104,6 +105,7 @@ class WidgetState(val data: WidgetData, val now: Long) {
     private val cal: Calendar = Calendar.getInstance(timeZone).apply { timeInMillis = now }
 
     val todayKey: String = "%04d-%02d-%02d".format(
+        Locale.ROOT,
         cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH),
     )
 

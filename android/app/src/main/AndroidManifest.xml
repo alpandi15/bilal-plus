@@ -61,6 +61,20 @@
                 android:resource="@xml/prayer_widget_info"/>
         </receiver>
 
+        <receiver android:name=".HijriClockWidgetProvider"
+            android:exported="false"
+            android:label="@string/hijri_clock_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.TIME_SET"/>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/hijri_clock_widget_info"/>
+        </receiver>
+
         <!-- Widget Ayat Harian: satu ayat per hari. Lihat
              AyatWidgetProvider.kt. -->
         <receiver android:name=".AyatWidgetProvider"

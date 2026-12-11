@@ -123,6 +123,45 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('mushaf: buka penanda ayat dan pudarkan sorotan sekitar', (
+      tester,
+    ) async {
+      await open(tester, const MushafPage(page: 3));
+      await tester.tap(find.byType(AyahMedallion).at(2));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Tandai akhir bacaan'));
+      await tester.tap(find.text('Tandai akhir bacaan'));
+      await tester.pumpAndSettle();
+      final marked = settings.mushafLastMarkedAyah!;
+      expect(marked, ayahIndex(2, 8));
+
+      await tester.drag(find.byType(PageView), const Offset(400, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Juz 1 | Hlm. 4'), findsOneWidget);
+      await tester.tap(
+        find.byTooltip('Buka penanda bacaan · ${formatAyah(marked)}'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Juz 1 | Hlm. 3'), findsOneWidget);
+
+      Finder highlight(Color color) => find.byWidgetPredicate(
+        (widget) =>
+            widget is AnimatedContainer &&
+            (widget.decoration as BoxDecoration?)?.color == color,
+      );
+      expect(highlight(const Color(0x66F59E0B)), findsWidgets);
+      expect(highlight(const Color(0x27F59E0B)), findsWidgets);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(highlight(const Color(0x27F59E0B)), findsNothing);
+      expect(highlight(const Color(0x66F59E0B)), findsWidgets);
+
+      final reopened = AppSettingsController();
+      await reopened.init();
+      expect(reopened.mushafLastMarkedAyah, marked);
+      reopened.dispose();
+    });
+
     testWidgets('per surah: tab & pergi ke halaman', (tester) async {
       await open(tester, const QuranReaderPage(surah: 1));
       expect(find.text('1. Al-Fatihah'), findsWidgets);

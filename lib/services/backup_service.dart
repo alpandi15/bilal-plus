@@ -80,7 +80,7 @@ class BackupService {
 
   Future<Map<String, Object?>> export({
     Map<String, Object?> settings = const {},
-  }) async {
+  }) => db.transaction(() async {
     final items = await db.select(db.ibadahItems).get();
     final keyOf = {for (final i in items) i.id: i.key};
     final logs = await db.select(db.ibadahLogs).get();
@@ -90,7 +90,7 @@ class BackupService {
     final qlogs = await db.select(db.quranLogs).get();
     final notes = await db.select(db.quranNotes).get();
     final hafalan = await db.select(db.hafalanAyahs).get();
-    final qadha = await db.select(db.sholatQadhaEntries).get();
+    final qadha = await db.ibadahDao.sholatQadhaEntriesAll();
     final reviews = await db.select(db.hafalanReviews).get();
 
     return {
@@ -125,6 +125,7 @@ class BackupService {
             if (l.place != null) 'place': l.place,
             if (l.jamaah != null) 'jamaah': l.jamaah,
             if (l.qadhaReason != null) 'qadhaReason': l.qadhaReason,
+            if (l.qadhaPaidOn != null) 'qadhaPaidOn': l.qadhaPaidOn,
             if (l.qashar != null) 'qashar': l.qashar,
             if (l.jamak != null) 'jamak': l.jamak,
             if (l.jumat != null) 'jumat': l.jumat,
@@ -194,6 +195,7 @@ class BackupService {
             'source': e.source,
             'date': e.date,
             'note': e.note,
+            if (e.recordDates != null) 'recordDates': e.recordDates,
             'createdAt': _iso(e.createdAt),
           },
       ],
@@ -208,7 +210,7 @@ class BackupService {
           },
       ],
     };
-  }
+  });
 
   String exportText(Map<String, Object?> data) =>
       const JsonEncoder.withIndent(' ').convert(data);
@@ -346,6 +348,7 @@ class BackupService {
                 place: Value(l['place'] as String?),
                 jamaah: Value(l['jamaah'] as bool?),
                 qadhaReason: Value(l['qadhaReason'] as String?),
+                qadhaPaidOn: Value(l['qadhaPaidOn'] as String?),
                 qashar: Value(l['qashar'] as bool?),
                 jamak: Value(l['jamak'] as bool?),
                 jumat: Value(l['jumat'] as bool?),
@@ -459,22 +462,29 @@ class BackupService {
         }
       }
 
-      // hutang sholat: baris yang sama persis tidak ditambahkan dua kali
-      // (berkas lama tanpa hutang sholat dilewati)
-      final have = {
-        for (final e in await db.select(db.sholatQadhaEntries).get())
-          '${e.prayer}|${e.count}|${e.source}|${e.date}|${e.note}|'
-              '${_iso(e.createdAt)}',
-      };
+      // Pertahankan jumlah entri identik (mis. bayar dua kali dalam sedetik)
+      // sambil mencegah penggandaan saat berkas yang sama digabung ulang.
+      final have = <String, int>{};
+      for (final e in await db.select(db.sholatQadhaEntries).get()) {
+        final sig =
+            '${e.prayer}|${e.count}|${e.source}|${e.date}|${e.note}|'
+            '${_iso(e.createdAt)}|${e.recordDates}';
+        have.update(sig, (n) => n + 1, ifAbsent: () => 1);
+      }
       for (final e in _list(data, 'sholatQadha')) {
         final prayer = e['prayer'] as String;
         final count = e['count'] as int;
         if (!hutangPrayers.contains(prayer) || count == 0) continue;
         final createdAt = _date(e['createdAt']);
+        final recordDates = (e['recordDates'] as List?)?.cast<String>();
         final sig =
             '$prayer|$count|${e['source']}|${e['date']}|${e['note']}|'
-            '${_iso(createdAt)}';
-        if (!have.add(sig)) continue;
+            '${_iso(createdAt)}|$recordDates';
+        final matches = have[sig] ?? 0;
+        if (matches > 0) {
+          have[sig] = matches - 1;
+          continue;
+        }
         await db
             .into(db.sholatQadhaEntries)
             .insert(
@@ -484,6 +494,7 @@ class BackupService {
                 source: e['source'] as String,
                 date: Value(e['date'] as String?),
                 note: Value(e['note'] as String?),
+                recordDates: Value(recordDates),
                 createdAt: createdAt,
               ),
             );

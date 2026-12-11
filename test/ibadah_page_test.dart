@@ -79,10 +79,16 @@ void main() {
     await settle(tester);
     expect(await tester.runAsync(() => valueOf('sedekah')), 1);
 
-    await tester.ensureVisible(find.text('0/100'));
-    await tester.tap(find.byTooltip('Tambah'));
+    final istighfar = find.widgetWithText(InkWell, 'Istighfar');
+    await tester.ensureVisible(istighfar);
+    await tester.tap(
+      find.descendant(of: istighfar, matching: find.byTooltip('Tambah')),
+    );
     await settle(tester);
-    expect(find.text('1/100'), findsOneWidget);
+    expect(
+      find.descendant(of: istighfar, matching: find.text('1/100')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('berhalangan: sholat tidak bisa dicentang, tidak dihitung', (

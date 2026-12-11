@@ -48,6 +48,7 @@ class AppSettings {
   static const quranTajweedKey = 'quran_tajweed';
   static const quranFontKey = 'quran_font';
   static const mushafBookmarkKey = 'mushaf_bookmark';
+  static const mushafLastMarkedAyahKey = 'mushaf_last_marked_ayah';
   static const quranLastReadKey = 'quran_last_read';
   static const quranModeKey = 'quran_mode';
   static const quranLastPageKey = 'quran_last_page';
@@ -147,9 +148,13 @@ class AppSettingsController extends ChangeNotifier {
   QuranFont get quranFont => _quranFont;
 
   bool _mushafBookmark = true;
+  int? _mushafLastMarkedAyah;
 
-  /// Pembatas halaman tergantung di halaman mushaf terakhir dibaca.
+  /// Sorot posisi terakhir saat melanjutkan mushaf tanpa penanda ayat.
   bool get mushafBookmark => _mushafBookmark;
+
+  /// Ayat tempat pengguna berhenti membaca di mushaf.
+  int? get mushafLastMarkedAyah => _mushafLastMarkedAyah;
 
   /// Warna hukum tajwid di pembaca Al-Qur'an.
   bool get quranTajweed => _quranTajweed;
@@ -308,6 +313,7 @@ class AppSettingsController extends ChangeNotifier {
       _quranTajweed = prefs.getBool(AppSettings.quranTajweedKey) ?? true;
       _quranFont = QuranFont.parse(prefs.getString(AppSettings.quranFontKey));
       _mushafBookmark = prefs.getBool(AppSettings.mushafBookmarkKey) ?? true;
+      _mushafLastMarkedAyah = prefs.getInt(AppSettings.mushafLastMarkedAyahKey);
       _quranLastRead = prefs.getInt(AppSettings.quranLastReadKey);
       _quranMushaf = prefs.getString(AppSettings.quranModeKey) == 'mushaf';
       _quranLastPage = prefs.getInt(AppSettings.quranLastPageKey);
@@ -345,6 +351,17 @@ class AppSettingsController extends ChangeNotifier {
     _mushafBookmark = v;
     notifyListeners();
     await _save((p) => p.setBool(AppSettings.mushafBookmarkKey, v));
+  }
+
+  Future<void> setMushafLastMarkedAyah(int? ayah) async {
+    if (ayah == _mushafLastMarkedAyah) return;
+    _mushafLastMarkedAyah = ayah;
+    notifyListeners();
+    await _save(
+      (p) => ayah == null
+          ? p.remove(AppSettings.mushafLastMarkedAyahKey)
+          : p.setInt(AppSettings.mushafLastMarkedAyahKey, ayah),
+    );
   }
 
   Future<void> setQuranFont(QuranFont v) async {

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:convert';
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -62,6 +63,81 @@ void main() {
     await dao.deleteSholatQadha(e.id);
     expect(await dao.sholatQadhaRemaining(), isEmpty);
   });
+
+  test(
+    'pembayaran dari catatan mengisi tanggal asal dan dapat dibatalkan',
+    () async {
+      final dao = db.ibadahDao;
+      final subuh = (await dao.watchItems().first).firstWhere(
+        (i) => i.key == 'subuh',
+      );
+      const first = '2026-10-01', second = '2026-10-03', paidOn = '2026-10-31';
+      expect(
+        await Future.wait([
+          dao.addSholatQadha('subuh', 1, source: 'catatan', date: second),
+          dao.addSholatQadha('subuh', 1, source: 'catatan', date: second),
+        ]),
+        [true, false],
+      );
+      await dao.addSholatQadha('subuh', 2);
+      await dao.addSholatQadha('subuh', 1, source: 'catatan', date: first);
+
+      expect(await dao.paySholatQadha('subuh', 1, date: paidOn), 1);
+      final original = (await db.select(db.ibadahLogs).getSingle());
+      expect(
+        (original.date, original.itemId, original.value),
+        (first, subuh.id, 1),
+      );
+      expect(original.qadhaPaidOn, paidOn);
+      expect(original.prayedAt, isNull);
+      final entries = await dao.sholatQadhaEntriesAll();
+      expect(
+        await dao.deleteSholatQadha(
+          entries.singleWhere((e) => e.date == first).id,
+        ),
+        isFalse,
+      );
+
+      // Catatan yang kemudian diisi pengguna tetap dipertahankan.
+      await dao.setValue(second, subuh.id, 1, place: 'masjid');
+      expect(await dao.paySholatQadha('subuh', 3, date: paidOn), 3);
+      expect(await dao.sholatQadhaPaidBetween(paidOn, paidOn), 4);
+      expect(await dao.sholatQadhaRemaining(), {'subuh': 0});
+      final backup =
+          jsonDecode(jsonEncode(await BackupService(db).export()))
+              as Map<String, dynamic>;
+      final restored = _db();
+      addTearDown(restored.close);
+      await BackupService(restored).import(backup, mode: ImportMode.replace);
+      await BackupService(restored).import(backup, mode: ImportMode.merge);
+      final restoredDao = restored.ibadahDao;
+      expect(await restoredDao.sholatQadhaRemaining(), {'subuh': 0});
+      final payments = (await restoredDao.sholatQadhaEntriesAll())
+          .where((e) => e.count < 0)
+          .toList();
+      expect(payments.map((e) => e.recordDates), [
+        [first],
+        [second],
+      ]);
+      expect(await restoredDao.deleteSholatQadha(payments.first.id), isTrue);
+      final remainingLog = await restored
+          .select(restored.ibadahLogs)
+          .getSingle();
+      expect(
+        (remainingLog.date, remainingLog.qadhaPaidOn, remainingLog.place),
+        (second, null, 'masjid'),
+      );
+      expect(await restoredDao.sholatQadhaRemaining(), {'subuh': 1});
+      expect(await restoredDao.paySholatQadha('subuh', 1, date: paidOn), 1);
+      expect(
+        (await restored.select(restored.ibadahLogs).get())
+            .where((l) => l.qadhaPaidOn == paidOn)
+            .single
+            .date,
+        first,
+      );
+    },
+  );
 
   test(
     'dari catatan: hanya yang belum tercatat, bukan hari berhalangan',
@@ -138,4 +214,48 @@ void main() {
     await d.close();
     dir.deleteSync(recursive: true);
   });
+
+  test(
+    'migrasi v12: pembayaran lama tetap dihitung dan pembayaran baru menandai sisa catatan',
+    () async {
+      final dir = Directory.systemTemp.createTempSync('hutang');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = File('${dir.path}/db.sqlite');
+      var d = AppDatabase(NativeDatabase(file));
+      await d.ibadahDao.addSholatQadha(
+        'ashar',
+        1,
+        source: 'catatan',
+        date: '2026-09-01',
+      );
+      await d.ibadahDao.addSholatQadha(
+        'ashar',
+        1,
+        source: 'catatan',
+        date: '2026-09-02',
+      );
+      await d.customStatement(
+        "INSERT INTO sholat_qadha_entries (prayer, count, source, date, created_at) "
+        "VALUES ('ashar', -1, 'bayar', '2026-09-03', 0)",
+      );
+      await d.customStatement(
+        'ALTER TABLE sholat_qadha_entries DROP COLUMN record_dates',
+      );
+      await d.customStatement(
+        'ALTER TABLE ibadah_logs DROP COLUMN qadha_paid_on',
+      );
+      await d.customStatement('PRAGMA user_version = 12');
+      await d.close();
+
+      d = AppDatabase(NativeDatabase(file));
+      addTearDown(d.close);
+      expect(await d.ibadahDao.sholatQadhaRemaining(), {'ashar': 1});
+      expect(
+        await d.ibadahDao.paySholatQadha('ashar', 1, date: '2026-09-04'),
+        1,
+      );
+      final log = await d.select(d.ibadahLogs).getSingle();
+      expect((log.date, log.qadhaPaidOn), ('2026-09-02', '2026-09-04'));
+    },
+  );
 }

@@ -35,6 +35,7 @@ class WidgetPreviewActivity : Activity() {
             "semangat" -> SemangatWidgetProvider.buildViews(this, prefs, options, now)
             "hafalan" -> HafalanWidgetProvider.buildViews(this, prefs, options)
             "ayat" -> AyatWidgetProvider.buildViews(this, prefs, options)
+            "jam-hijriah" -> HijriClockWidgetProvider.buildPreview(this, prefs, options, now)
             else -> PrayerWidgetProvider.buildPreview(this, prefs, options, now)
         }
 

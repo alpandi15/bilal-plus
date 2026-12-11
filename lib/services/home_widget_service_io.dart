@@ -84,7 +84,8 @@ Future<void> syncPrayerHomeWidget({
 
     final days = <Map<String, Object>>[];
     final seasons = <SkySeason>{};
-    for (var i = 0; i < _scheduleDays; i++) {
+    // Jam Hijriah menampilkan Isya kemarin sebelum Subuh hari ini.
+    for (var i = -1; i < _scheduleDays; i++) {
       final date = today.add(Duration(days: i));
       final s = calculatePrayerTimes(
         latitude: latitude,
@@ -129,6 +130,7 @@ Future<void> syncPrayerHomeWidget({
       'days': days,
     });
     await HomeWidget.saveWidgetData<String>('schedule_json', payload);
+    await HomeWidget.updateWidget(androidName: 'HijriClockWidgetProvider');
 
     // Widget hitung mundur Ramadan: Ramadan yang baru selesai (bila masih
     // dalam suasana Idulfitri 1-3 Syawal), yang relevan sekarang, dan yang

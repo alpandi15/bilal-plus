@@ -67,17 +67,18 @@ const _hariPendek = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 /// diturunkan dari kalender hijriah yang berlaku, jadi otomatis ikut bila
 /// awal Ramadan bergeser.
 class IbadahPage extends StatefulWidget {
-  const IbadahPage({super.key, this.showBack = true});
+  const IbadahPage({super.key, this.showBack = true, this.initialDate});
 
   /// false saat menjadi tab di navigasi bawah.
   final bool showBack;
+  final String? initialDate;
 
   @override
   State<IbadahPage> createState() => _IbadahPageState();
 }
 
 class _IbadahPageState extends State<IbadahPage> {
-  String? _date; // tanggal yang dibuka; null = hari ini
+  late String? _date = widget.initialDate;
   Stream<IbadahDayData>? _stream;
 
   /// Data hari terakhir yang tampil - tetap ditampilkan selama data tanggal
@@ -284,6 +285,26 @@ class _DayView extends StatelessWidget {
   Future<void> _tapSholat(BuildContext context, IbadahItem item) async {
     final settings = AppSettingsScope.maybeOf(context);
     final value = data.values[item.id] ?? 0;
+    final log = data.logs[item.id];
+    if (log?.qadhaPaidOn case final paidOn?) {
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('${item.name} sudah diqadha'),
+          content: Text(
+            'Dibayar ${formatDateKeyShort(paidOn)} melalui Hutang Sholat. '
+            'Pembayaran bisa dikoreksi dari riwayat Hutang Sholat.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Tutup'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
     final window = sholatWindow(
       item.key,
       parseDateKey(data.date),
@@ -300,7 +321,6 @@ class _DayView extends StatelessWidget {
       if (value == 0 && context.mounted) _offerQadha(context, item);
       return;
     }
-    final log = data.logs[item.id];
     final place = log?.place ?? settings.lastPlace;
     final result = await showSholatLogSheet(
       context,
@@ -376,12 +396,15 @@ class _DayView extends StatelessWidget {
             onPressed: () async {
               final paid = await dao.paySholatQadha(item.key, 1, date: today);
               if (paid == 0) return;
+              final remaining =
+                  (await dao.sholatQadhaRemaining())[item.key] ?? 0;
+              if (!messenger.mounted) return;
               messenger
                 ..hideCurrentSnackBar()
                 ..showSnackBar(
                   SnackBar(
                     content: Text(
-                      'Qadha $name dibayar - sisa ${left - 1}. '
+                      'Qadha $name dibayar - sisa $remaining. '
                       'Semoga diterima.',
                     ),
                   ),
@@ -1109,6 +1132,7 @@ class _SholatCard extends StatelessWidget {
                     name: item.name,
                     time: schedule.labels[_prayerOfItem[item.key]] ?? '',
                     done: (values[item.id] ?? 0) > 0,
+                    qadhaPaidOn: logs[item.id]?.qadhaPaidOn,
                     current: item.key == currentKey,
                     disabled: excused,
                     status: statusOf(item),
@@ -1125,7 +1149,9 @@ class _SholatCard extends StatelessWidget {
                       if (logs[item.id]?.jamak ?? false) 'J',
                     ].join(),
                     onTap: () => onTap(item),
-                    onToggleJamaah: onToggleJamaah == null
+                    onToggleJamaah:
+                        onToggleJamaah == null ||
+                            logs[item.id]?.qadhaPaidOn != null
                         ? null
                         : () => onToggleJamaah!(item),
                   ),
@@ -1317,6 +1343,7 @@ class _PrayerDot extends StatelessWidget {
     required this.disabled,
     required this.onTap,
     this.status,
+    this.qadhaPaidOn,
     this.prayedTime,
     this.place,
     this.jamaah,
@@ -1337,12 +1364,17 @@ class _PrayerDot extends StatelessWidget {
 
   /// Ketepatan waktu (bila pencatatan waktu aktif & jamnya tercatat).
   final SholatStatus? status;
+  final String? qadhaPaidOn;
   final String? prayedTime;
   final String? place;
 
   @override
   Widget build(BuildContext context) {
-    final doneColor = status == null ? _amber : sholatStatusColor[status]!;
+    final doneColor = qadhaPaidOn != null
+        ? const Color(0xFF0F766E)
+        : status == null
+        ? _amber
+        : sholatStatusColor[status]!;
     final fill = disabled
         ? const Color(0xFFF5F5F4)
         : done
@@ -1353,6 +1385,8 @@ class _PrayerDot extends StatelessWidget {
       checked: done,
       label: [
         '$name $time',
+        if (qadhaPaidOn case final date?)
+          'Sudah diqadha ${formatDateKeyShort(date)}',
         if (status != null) sholatStatusLabel[status]!,
         if (safarTag.contains('Q')) 'qashar',
         if (safarTag.contains('J')) 'jamak',
@@ -1392,7 +1426,11 @@ class _PrayerDot extends StatelessWidget {
                         : null,
                   ),
                   child: Icon(
-                    done ? Icons.check_rounded : Icons.circle_outlined,
+                    qadhaPaidOn != null
+                        ? Icons.history_rounded
+                        : done
+                        ? Icons.check_rounded
+                        : Icons.circle_outlined,
                     size: done ? 26 : 10,
                     color: done ? Colors.white : const Color(0xFFE7D8BD),
                   ),
@@ -1430,7 +1468,16 @@ class _PrayerDot extends StatelessWidget {
                 color: disabled ? _muted : _stone,
               ),
             ),
-            if (done && prayedTime != null)
+            if (qadhaPaidOn != null)
+              Text(
+                'Diqadha',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: doneColor,
+                ),
+              )
+            else if (done && prayedTime != null)
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [

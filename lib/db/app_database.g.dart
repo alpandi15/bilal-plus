@@ -796,6 +796,17 @@ class $IbadahLogsTable extends IbadahLogs
       'CHECK ("jumat" IN (0, 1))',
     ),
   );
+  static const VerificationMeta _qadhaPaidOnMeta = const VerificationMeta(
+    'qadhaPaidOn',
+  );
+  @override
+  late final GeneratedColumn<String> qadhaPaidOn = GeneratedColumn<String>(
+    'qadha_paid_on',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     date,
@@ -810,6 +821,7 @@ class $IbadahLogsTable extends IbadahLogs
     qashar,
     jamak,
     jumat,
+    qadhaPaidOn,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -906,6 +918,15 @@ class $IbadahLogsTable extends IbadahLogs
         jumat.isAcceptableOrUnknown(data['jumat']!, _jumatMeta),
       );
     }
+    if (data.containsKey('qadha_paid_on')) {
+      context.handle(
+        _qadhaPaidOnMeta,
+        qadhaPaidOn.isAcceptableOrUnknown(
+          data['qadha_paid_on']!,
+          _qadhaPaidOnMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -963,6 +984,10 @@ class $IbadahLogsTable extends IbadahLogs
         DriftSqlType.bool,
         data['${effectivePrefix}jumat'],
       ),
+      qadhaPaidOn: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}qadha_paid_on'],
+      ),
     );
   }
 
@@ -1007,6 +1032,9 @@ class IbadahLog extends DataClass implements Insertable<IbadahLog> {
   /// Sholat Dzuhur di hari Jumat (laki-laki): true = sholat Jumat, false =
   /// Dzuhur (musafir / uzur). null = bukan hari Jumat / catatan lama.
   final bool? jumat;
+
+  /// Tanggal pembayaran untuk qadha yang dicatat dari buku hutang sholat.
+  final String? qadhaPaidOn;
   const IbadahLog({
     required this.date,
     required this.itemId,
@@ -1020,6 +1048,7 @@ class IbadahLog extends DataClass implements Insertable<IbadahLog> {
     this.qashar,
     this.jamak,
     this.jumat,
+    this.qadhaPaidOn,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1052,6 +1081,9 @@ class IbadahLog extends DataClass implements Insertable<IbadahLog> {
     if (!nullToAbsent || jumat != null) {
       map['jumat'] = Variable<bool>(jumat);
     }
+    if (!nullToAbsent || qadhaPaidOn != null) {
+      map['qadha_paid_on'] = Variable<String>(qadhaPaidOn);
+    }
     return map;
   }
 
@@ -1083,6 +1115,9 @@ class IbadahLog extends DataClass implements Insertable<IbadahLog> {
       jumat: jumat == null && nullToAbsent
           ? const Value.absent()
           : Value(jumat),
+      qadhaPaidOn: qadhaPaidOn == null && nullToAbsent
+          ? const Value.absent()
+          : Value(qadhaPaidOn),
     );
   }
 
@@ -1104,6 +1139,7 @@ class IbadahLog extends DataClass implements Insertable<IbadahLog> {
       qashar: serializer.fromJson<bool?>(json['qashar']),
       jamak: serializer.fromJson<bool?>(json['jamak']),
       jumat: serializer.fromJson<bool?>(json['jumat']),
+      qadhaPaidOn: serializer.fromJson<String?>(json['qadhaPaidOn']),
     );
   }
   @override
@@ -1122,6 +1158,7 @@ class IbadahLog extends DataClass implements Insertable<IbadahLog> {
       'qashar': serializer.toJson<bool?>(qashar),
       'jamak': serializer.toJson<bool?>(jamak),
       'jumat': serializer.toJson<bool?>(jumat),
+      'qadhaPaidOn': serializer.toJson<String?>(qadhaPaidOn),
     };
   }
 
@@ -1138,6 +1175,7 @@ class IbadahLog extends DataClass implements Insertable<IbadahLog> {
     Value<bool?> qashar = const Value.absent(),
     Value<bool?> jamak = const Value.absent(),
     Value<bool?> jumat = const Value.absent(),
+    Value<String?> qadhaPaidOn = const Value.absent(),
   }) => IbadahLog(
     date: date ?? this.date,
     itemId: itemId ?? this.itemId,
@@ -1151,6 +1189,7 @@ class IbadahLog extends DataClass implements Insertable<IbadahLog> {
     qashar: qashar.present ? qashar.value : this.qashar,
     jamak: jamak.present ? jamak.value : this.jamak,
     jumat: jumat.present ? jumat.value : this.jumat,
+    qadhaPaidOn: qadhaPaidOn.present ? qadhaPaidOn.value : this.qadhaPaidOn,
   );
   IbadahLog copyWithCompanion(IbadahLogsCompanion data) {
     return IbadahLog(
@@ -1168,6 +1207,9 @@ class IbadahLog extends DataClass implements Insertable<IbadahLog> {
       qashar: data.qashar.present ? data.qashar.value : this.qashar,
       jamak: data.jamak.present ? data.jamak.value : this.jamak,
       jumat: data.jumat.present ? data.jumat.value : this.jumat,
+      qadhaPaidOn: data.qadhaPaidOn.present
+          ? data.qadhaPaidOn.value
+          : this.qadhaPaidOn,
     );
   }
 
@@ -1185,7 +1227,8 @@ class IbadahLog extends DataClass implements Insertable<IbadahLog> {
           ..write('qadhaReason: $qadhaReason, ')
           ..write('qashar: $qashar, ')
           ..write('jamak: $jamak, ')
-          ..write('jumat: $jumat')
+          ..write('jumat: $jumat, ')
+          ..write('qadhaPaidOn: $qadhaPaidOn')
           ..write(')'))
         .toString();
   }
@@ -1204,6 +1247,7 @@ class IbadahLog extends DataClass implements Insertable<IbadahLog> {
     qashar,
     jamak,
     jumat,
+    qadhaPaidOn,
   );
   @override
   bool operator ==(Object other) =>
@@ -1220,7 +1264,8 @@ class IbadahLog extends DataClass implements Insertable<IbadahLog> {
           other.qadhaReason == this.qadhaReason &&
           other.qashar == this.qashar &&
           other.jamak == this.jamak &&
-          other.jumat == this.jumat);
+          other.jumat == this.jumat &&
+          other.qadhaPaidOn == this.qadhaPaidOn);
 }
 
 class IbadahLogsCompanion extends UpdateCompanion<IbadahLog> {
@@ -1236,6 +1281,7 @@ class IbadahLogsCompanion extends UpdateCompanion<IbadahLog> {
   final Value<bool?> qashar;
   final Value<bool?> jamak;
   final Value<bool?> jumat;
+  final Value<String?> qadhaPaidOn;
   final Value<int> rowid;
   const IbadahLogsCompanion({
     this.date = const Value.absent(),
@@ -1250,6 +1296,7 @@ class IbadahLogsCompanion extends UpdateCompanion<IbadahLog> {
     this.qashar = const Value.absent(),
     this.jamak = const Value.absent(),
     this.jumat = const Value.absent(),
+    this.qadhaPaidOn = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   IbadahLogsCompanion.insert({
@@ -1265,6 +1312,7 @@ class IbadahLogsCompanion extends UpdateCompanion<IbadahLog> {
     this.qashar = const Value.absent(),
     this.jamak = const Value.absent(),
     this.jumat = const Value.absent(),
+    this.qadhaPaidOn = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : date = Value(date),
        itemId = Value(itemId),
@@ -1283,6 +1331,7 @@ class IbadahLogsCompanion extends UpdateCompanion<IbadahLog> {
     Expression<bool>? qashar,
     Expression<bool>? jamak,
     Expression<bool>? jumat,
+    Expression<String>? qadhaPaidOn,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1298,6 +1347,7 @@ class IbadahLogsCompanion extends UpdateCompanion<IbadahLog> {
       if (qashar != null) 'qashar': qashar,
       if (jamak != null) 'jamak': jamak,
       if (jumat != null) 'jumat': jumat,
+      if (qadhaPaidOn != null) 'qadha_paid_on': qadhaPaidOn,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1315,6 +1365,7 @@ class IbadahLogsCompanion extends UpdateCompanion<IbadahLog> {
     Value<bool?>? qashar,
     Value<bool?>? jamak,
     Value<bool?>? jumat,
+    Value<String?>? qadhaPaidOn,
     Value<int>? rowid,
   }) {
     return IbadahLogsCompanion(
@@ -1330,6 +1381,7 @@ class IbadahLogsCompanion extends UpdateCompanion<IbadahLog> {
       qashar: qashar ?? this.qashar,
       jamak: jamak ?? this.jamak,
       jumat: jumat ?? this.jumat,
+      qadhaPaidOn: qadhaPaidOn ?? this.qadhaPaidOn,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1373,6 +1425,9 @@ class IbadahLogsCompanion extends UpdateCompanion<IbadahLog> {
     if (jumat.present) {
       map['jumat'] = Variable<bool>(jumat.value);
     }
+    if (qadhaPaidOn.present) {
+      map['qadha_paid_on'] = Variable<String>(qadhaPaidOn.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1394,6 +1449,7 @@ class IbadahLogsCompanion extends UpdateCompanion<IbadahLog> {
           ..write('qashar: $qashar, ')
           ..write('jamak: $jamak, ')
           ..write('jumat: $jumat, ')
+          ..write('qadhaPaidOn: $qadhaPaidOn, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -3606,6 +3662,18 @@ class $SholatQadhaEntriesTable extends SholatQadhaEntries
     requiredDuringInsert: true,
   );
   @override
+  late final GeneratedColumnWithTypeConverter<List<String>?, String>
+  recordDates =
+      GeneratedColumn<String>(
+        'record_dates',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<List<String>?>(
+        $SholatQadhaEntriesTable.$converterrecordDatesn,
+      );
+  @override
   List<GeneratedColumn> get $columns => [
     id,
     prayer,
@@ -3614,6 +3682,7 @@ class $SholatQadhaEntriesTable extends SholatQadhaEntries
     date,
     note,
     createdAt,
+    recordDates,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3711,6 +3780,12 @@ class $SholatQadhaEntriesTable extends SholatQadhaEntries
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
       )!,
+      recordDates: $SholatQadhaEntriesTable.$converterrecordDatesn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}record_dates'],
+        ),
+      ),
     );
   }
 
@@ -3718,6 +3793,11 @@ class $SholatQadhaEntriesTable extends SholatQadhaEntries
   $SholatQadhaEntriesTable createAlias(String alias) {
     return $SholatQadhaEntriesTable(attachedDatabase, alias);
   }
+
+  static TypeConverter<List<String>, String> $converterrecordDates =
+      const _QadhaRecordDates();
+  static TypeConverter<List<String>?, String?> $converterrecordDatesn =
+      NullAwareTypeConverter.wrap($converterrecordDates);
 }
 
 class SholatQadhaEntry extends DataClass
@@ -3739,6 +3819,10 @@ class SholatQadhaEntry extends DataClass
   final String? date;
   final String? note;
   final DateTime createdAt;
+
+  /// Tanggal catatan yang dilunasi pembayaran ini. Daftar kosong berarti
+  /// pembayaran manual, null berarti pembayaran lama tanpa rincian alokasi.
+  final List<String>? recordDates;
   const SholatQadhaEntry({
     required this.id,
     required this.prayer,
@@ -3747,6 +3831,7 @@ class SholatQadhaEntry extends DataClass
     this.date,
     this.note,
     required this.createdAt,
+    this.recordDates,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3762,6 +3847,11 @@ class SholatQadhaEntry extends DataClass
       map['note'] = Variable<String>(note);
     }
     map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || recordDates != null) {
+      map['record_dates'] = Variable<String>(
+        $SholatQadhaEntriesTable.$converterrecordDatesn.toSql(recordDates),
+      );
+    }
     return map;
   }
 
@@ -3774,6 +3864,9 @@ class SholatQadhaEntry extends DataClass
       date: date == null && nullToAbsent ? const Value.absent() : Value(date),
       note: note == null && nullToAbsent ? const Value.absent() : Value(note),
       createdAt: Value(createdAt),
+      recordDates: recordDates == null && nullToAbsent
+          ? const Value.absent()
+          : Value(recordDates),
     );
   }
 
@@ -3790,6 +3883,7 @@ class SholatQadhaEntry extends DataClass
       date: serializer.fromJson<String?>(json['date']),
       note: serializer.fromJson<String?>(json['note']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      recordDates: serializer.fromJson<List<String>?>(json['recordDates']),
     );
   }
   @override
@@ -3803,6 +3897,7 @@ class SholatQadhaEntry extends DataClass
       'date': serializer.toJson<String?>(date),
       'note': serializer.toJson<String?>(note),
       'createdAt': serializer.toJson<DateTime>(createdAt),
+      'recordDates': serializer.toJson<List<String>?>(recordDates),
     };
   }
 
@@ -3814,6 +3909,7 @@ class SholatQadhaEntry extends DataClass
     Value<String?> date = const Value.absent(),
     Value<String?> note = const Value.absent(),
     DateTime? createdAt,
+    Value<List<String>?> recordDates = const Value.absent(),
   }) => SholatQadhaEntry(
     id: id ?? this.id,
     prayer: prayer ?? this.prayer,
@@ -3822,6 +3918,7 @@ class SholatQadhaEntry extends DataClass
     date: date.present ? date.value : this.date,
     note: note.present ? note.value : this.note,
     createdAt: createdAt ?? this.createdAt,
+    recordDates: recordDates.present ? recordDates.value : this.recordDates,
   );
   SholatQadhaEntry copyWithCompanion(SholatQadhaEntriesCompanion data) {
     return SholatQadhaEntry(
@@ -3832,6 +3929,9 @@ class SholatQadhaEntry extends DataClass
       date: data.date.present ? data.date.value : this.date,
       note: data.note.present ? data.note.value : this.note,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      recordDates: data.recordDates.present
+          ? data.recordDates.value
+          : this.recordDates,
     );
   }
 
@@ -3844,14 +3944,23 @@ class SholatQadhaEntry extends DataClass
           ..write('source: $source, ')
           ..write('date: $date, ')
           ..write('note: $note, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('recordDates: $recordDates')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, prayer, count, source, date, note, createdAt);
+  int get hashCode => Object.hash(
+    id,
+    prayer,
+    count,
+    source,
+    date,
+    note,
+    createdAt,
+    recordDates,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -3862,7 +3971,8 @@ class SholatQadhaEntry extends DataClass
           other.source == this.source &&
           other.date == this.date &&
           other.note == this.note &&
-          other.createdAt == this.createdAt);
+          other.createdAt == this.createdAt &&
+          other.recordDates == this.recordDates);
 }
 
 class SholatQadhaEntriesCompanion extends UpdateCompanion<SholatQadhaEntry> {
@@ -3873,6 +3983,7 @@ class SholatQadhaEntriesCompanion extends UpdateCompanion<SholatQadhaEntry> {
   final Value<String?> date;
   final Value<String?> note;
   final Value<DateTime> createdAt;
+  final Value<List<String>?> recordDates;
   const SholatQadhaEntriesCompanion({
     this.id = const Value.absent(),
     this.prayer = const Value.absent(),
@@ -3881,6 +3992,7 @@ class SholatQadhaEntriesCompanion extends UpdateCompanion<SholatQadhaEntry> {
     this.date = const Value.absent(),
     this.note = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.recordDates = const Value.absent(),
   });
   SholatQadhaEntriesCompanion.insert({
     this.id = const Value.absent(),
@@ -3890,6 +4002,7 @@ class SholatQadhaEntriesCompanion extends UpdateCompanion<SholatQadhaEntry> {
     this.date = const Value.absent(),
     this.note = const Value.absent(),
     required DateTime createdAt,
+    this.recordDates = const Value.absent(),
   }) : prayer = Value(prayer),
        count = Value(count),
        source = Value(source),
@@ -3902,6 +4015,7 @@ class SholatQadhaEntriesCompanion extends UpdateCompanion<SholatQadhaEntry> {
     Expression<String>? date,
     Expression<String>? note,
     Expression<DateTime>? createdAt,
+    Expression<String>? recordDates,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -3911,6 +4025,7 @@ class SholatQadhaEntriesCompanion extends UpdateCompanion<SholatQadhaEntry> {
       if (date != null) 'date': date,
       if (note != null) 'note': note,
       if (createdAt != null) 'created_at': createdAt,
+      if (recordDates != null) 'record_dates': recordDates,
     });
   }
 
@@ -3922,6 +4037,7 @@ class SholatQadhaEntriesCompanion extends UpdateCompanion<SholatQadhaEntry> {
     Value<String?>? date,
     Value<String?>? note,
     Value<DateTime>? createdAt,
+    Value<List<String>?>? recordDates,
   }) {
     return SholatQadhaEntriesCompanion(
       id: id ?? this.id,
@@ -3931,6 +4047,7 @@ class SholatQadhaEntriesCompanion extends UpdateCompanion<SholatQadhaEntry> {
       date: date ?? this.date,
       note: note ?? this.note,
       createdAt: createdAt ?? this.createdAt,
+      recordDates: recordDates ?? this.recordDates,
     );
   }
 
@@ -3958,6 +4075,13 @@ class SholatQadhaEntriesCompanion extends UpdateCompanion<SholatQadhaEntry> {
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
+    if (recordDates.present) {
+      map['record_dates'] = Variable<String>(
+        $SholatQadhaEntriesTable.$converterrecordDatesn.toSql(
+          recordDates.value,
+        ),
+      );
+    }
     return map;
   }
 
@@ -3970,7 +4094,8 @@ class SholatQadhaEntriesCompanion extends UpdateCompanion<SholatQadhaEntry> {
           ..write('source: $source, ')
           ..write('date: $date, ')
           ..write('note: $note, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('recordDates: $recordDates')
           ..write(')'))
         .toString();
   }
@@ -4959,6 +5084,7 @@ typedef $$IbadahLogsTableCreateCompanionBuilder =
       Value<bool?> qashar,
       Value<bool?> jamak,
       Value<bool?> jumat,
+      Value<String?> qadhaPaidOn,
       Value<int> rowid,
     });
 typedef $$IbadahLogsTableUpdateCompanionBuilder =
@@ -4975,6 +5101,7 @@ typedef $$IbadahLogsTableUpdateCompanionBuilder =
       Value<bool?> qashar,
       Value<bool?> jamak,
       Value<bool?> jumat,
+      Value<String?> qadhaPaidOn,
       Value<int> rowid,
     });
 
@@ -5066,6 +5193,11 @@ class $$IbadahLogsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get qadhaPaidOn => $composableBuilder(
+    column: $table.qadhaPaidOn,
+    builder: (column) => ColumnFilters(column),
+  );
+
   $$IbadahItemsTableFilterComposer get itemId {
     final $$IbadahItemsTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -5154,6 +5286,11 @@ class $$IbadahLogsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get qadhaPaidOn => $composableBuilder(
+    column: $table.qadhaPaidOn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$IbadahItemsTableOrderingComposer get itemId {
     final $$IbadahItemsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -5222,6 +5359,11 @@ class $$IbadahLogsTableAnnotationComposer
   GeneratedColumn<bool> get jumat =>
       $composableBuilder(column: $table.jumat, builder: (column) => column);
 
+  GeneratedColumn<String> get qadhaPaidOn => $composableBuilder(
+    column: $table.qadhaPaidOn,
+    builder: (column) => column,
+  );
+
   $$IbadahItemsTableAnnotationComposer get itemId {
     final $$IbadahItemsTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -5286,6 +5428,7 @@ class $$IbadahLogsTableTableManager
                 Value<bool?> qashar = const Value.absent(),
                 Value<bool?> jamak = const Value.absent(),
                 Value<bool?> jumat = const Value.absent(),
+                Value<String?> qadhaPaidOn = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => IbadahLogsCompanion(
                 date: date,
@@ -5300,6 +5443,7 @@ class $$IbadahLogsTableTableManager
                 qashar: qashar,
                 jamak: jamak,
                 jumat: jumat,
+                qadhaPaidOn: qadhaPaidOn,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -5316,6 +5460,7 @@ class $$IbadahLogsTableTableManager
                 Value<bool?> qashar = const Value.absent(),
                 Value<bool?> jamak = const Value.absent(),
                 Value<bool?> jumat = const Value.absent(),
+                Value<String?> qadhaPaidOn = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => IbadahLogsCompanion.insert(
                 date: date,
@@ -5330,6 +5475,7 @@ class $$IbadahLogsTableTableManager
                 qashar: qashar,
                 jamak: jamak,
                 jumat: jumat,
+                qadhaPaidOn: qadhaPaidOn,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -6795,6 +6941,7 @@ typedef $$SholatQadhaEntriesTableCreateCompanionBuilder =
       Value<String?> date,
       Value<String?> note,
       required DateTime createdAt,
+      Value<List<String>?> recordDates,
     });
 typedef $$SholatQadhaEntriesTableUpdateCompanionBuilder =
     SholatQadhaEntriesCompanion Function({
@@ -6805,6 +6952,7 @@ typedef $$SholatQadhaEntriesTableUpdateCompanionBuilder =
       Value<String?> date,
       Value<String?> note,
       Value<DateTime> createdAt,
+      Value<List<String>?> recordDates,
     });
 
 class $$SholatQadhaEntriesTableFilterComposer
@@ -6849,6 +6997,12 @@ class $$SholatQadhaEntriesTableFilterComposer
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<List<String>?, List<String>, String>
+  get recordDates => $composableBuilder(
+    column: $table.recordDates,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
   );
 }
 
@@ -6895,6 +7049,11 @@ class $$SholatQadhaEntriesTableOrderingComposer
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get recordDates => $composableBuilder(
+    column: $table.recordDates,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$SholatQadhaEntriesTableAnnotationComposer
@@ -6926,6 +7085,12 @@ class $$SholatQadhaEntriesTableAnnotationComposer
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<List<String>?, String> get recordDates =>
+      $composableBuilder(
+        column: $table.recordDates,
+        builder: (column) => column,
+      );
 }
 
 class $$SholatQadhaEntriesTableTableManager
@@ -6975,6 +7140,7 @@ class $$SholatQadhaEntriesTableTableManager
                 Value<String?> date = const Value.absent(),
                 Value<String?> note = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
+                Value<List<String>?> recordDates = const Value.absent(),
               }) => SholatQadhaEntriesCompanion(
                 id: id,
                 prayer: prayer,
@@ -6983,6 +7149,7 @@ class $$SholatQadhaEntriesTableTableManager
                 date: date,
                 note: note,
                 createdAt: createdAt,
+                recordDates: recordDates,
               ),
           createCompanionCallback:
               ({
@@ -6993,6 +7160,7 @@ class $$SholatQadhaEntriesTableTableManager
                 Value<String?> date = const Value.absent(),
                 Value<String?> note = const Value.absent(),
                 required DateTime createdAt,
+                Value<List<String>?> recordDates = const Value.absent(),
               }) => SholatQadhaEntriesCompanion.insert(
                 id: id,
                 prayer: prayer,
@@ -7001,6 +7169,7 @@ class $$SholatQadhaEntriesTableTableManager
                 date: date,
                 note: note,
                 createdAt: createdAt,
+                recordDates: recordDates,
               ),
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable(table), BaseReferences(db, table, e)))

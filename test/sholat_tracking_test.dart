@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:rindu_ramadan/db/app_database.dart';
 import 'package:rindu_ramadan/db/app_database_scope.dart';
 import 'package:rindu_ramadan/main.dart';
+import 'package:rindu_ramadan/pages/hutang_sholat_page.dart';
 import 'package:rindu_ramadan/pages/ibadah_page.dart';
 import 'package:rindu_ramadan/pages/report_page.dart';
 import 'package:rindu_ramadan/services/app_settings.dart';
@@ -16,6 +17,9 @@ import 'package:rindu_ramadan/services/prayer_calculator.dart' as calc;
 import 'package:rindu_ramadan/services/user_location_controller.dart';
 import 'package:rindu_ramadan/services/user_location_scope.dart';
 import 'package:rindu_ramadan/utils/date_key.dart';
+import 'package:rindu_ramadan/widgets/report/insight_widgets.dart'
+    show longDate;
+import 'package:rindu_ramadan/widgets/sub_header.dart';
 
 void main() {
   late AppDatabase db;
@@ -112,6 +116,59 @@ void main() {
     final log = (await tester.runAsync(subuhLog))!;
     expect(log.value, 1);
     expect(log.prayedAt, isNull);
+  });
+
+  testWidgets('hutang dari catatan: bayar, buka catatan asal, lalu batalkan', (
+    tester,
+  ) async {
+    final today = calc.todayInZone(
+      calc.timezoneFromLongitude(UserLocationController().location.long),
+    );
+    final date = dateKey(today.subtract(const Duration(days: 1)));
+    await tester.runAsync(() async {
+      final item = (await db.ibadahDao.watchItems().first).firstWhere(
+        (i) => i.key == 'isya',
+      );
+      await db.ibadahDao.setValue(date, item.id, 1);
+    });
+    await settings.setSholatTime(false);
+    await open(tester, const HutangSholatPage());
+
+    await tester.tap(find.text('Dari catatan'));
+    await settle(tester);
+    await tester.tap(find.text('Subuh · ${longDate(date)}'));
+    await tester.pump();
+    await tester.tap(find.text('Tambahkan 1'));
+    await settle(tester);
+    await tester.tap(find.text('Bayar qadha').first);
+    await settle(tester);
+    await tester.tap(find.text('Catat pembayaran'));
+    await settle(tester);
+    expect(find.text('1 qadha Subuh dibayar'), findsOneWidget);
+
+    await tester.tap(find.text('1 qadha Subuh dibayar'));
+    await settle(tester);
+    expect(find.text('Ibadah Harian'), findsOneWidget);
+    expect(find.text('Diqadha'), findsOneWidget);
+    await tester.tap(find.text('Subuh'));
+    await settle(tester);
+    expect(find.text('Subuh sudah diqadha'), findsOneWidget);
+    await tester.tap(find.text('Tutup'));
+    await settle(tester);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(SubHeader),
+        matching: find.byIcon(Icons.chevron_left_rounded),
+      ),
+    );
+    await settle(tester);
+
+    await tester.tap(find.byTooltip('Batalkan pembayaran'));
+    await settle(tester);
+    await tester.tap(find.text('Batalkan bayar'));
+    await settle(tester);
+    expect(await tester.runAsync(subuhLog), isNull);
+    expect(find.text('+1 Subuh dari catatan'), findsOneWidget);
   });
 
   testWidgets('laporan tampil dengan kalender & konsistensi', (tester) async {

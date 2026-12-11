@@ -160,7 +160,7 @@ class TrackerWidgetSync {
   /// Ayat harian untuk 7 hari ke depan ke widget; hanya disusun ulang bila
   /// hari atau font berganti.
   Future<void> _syncAyat(String today, String tzId) async {
-    final key = '$today|${settings.quranFont.key}';
+    final key = '$today|$tzId|${settings.quranFont.key}';
     if (_ayatSynced == key) return;
     final text = await QuranText.load();
     final payload = ayatWidgetPayload(
@@ -171,6 +171,7 @@ class TrackerWidgetSync {
     );
     await HomeWidget.saveWidgetData<String>(_ayatKey, jsonEncode(payload));
     await HomeWidget.updateWidget(androidName: ayatWidgetName);
+    await HomeWidget.updateWidget(androidName: 'HijriClockWidgetProvider');
     _ayatSynced = key;
   }
 

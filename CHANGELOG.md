@@ -4,6 +4,17 @@ Aturan nomor versi: angka terakhir untuk perbaikan & fitur kecil, angka
 tengah untuk banyak fitur baru sekaligus, angka pertama hanya bila perlu
 pembaruan wajib. Angka di belakang `+` adalah nomor build (selalu naik).
 
+## 1.19.0 (build 34) · 11 Desember 2026
+
+- **Jam Hijriah** hadir sebagai widget layar utama Android. Tanggal Hijriah
+  tampil tepat di bawah jam dan berganti saat Maghrib. Widget juga menampilkan
+  ayat harian serta hitung mundur ke sholat berikutnya.
+- **Qur’an Indonesia** bisa menyimpan penanda akhir bacaan pada ayat. Saat
+  penanda dibuka, sorotan ayat di sekitarnya memudar setelah sekitar tiga detik.
+- **Hutang Sholat** mendukung pembayaran beberapa qadha sekaligus. Hutang dari
+  catatan otomatis ditandai **Diqadha** di tanggal asal, dengan pembatalan melalui
+  riwayat pembayaran.
+
 ## 1.18.4 (build 33) · 9 November 2026
 
 **Catatan harian ibadah**
