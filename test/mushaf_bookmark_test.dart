@@ -6,6 +6,7 @@ import 'package:rindu_ramadan/widgets/quran/mushaf_bookmark.dart';
 void main() {
   Future<({List<String> log})> pump(WidgetTester tester) async {
     final log = <String>[];
+    var lifted = false;
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -21,7 +22,15 @@ void main() {
                 ),
               ),
               Positioned.fill(
-                child: MushafBookmark(onRemoved: () => log.add('dilepas')),
+                child: StatefulBuilder(
+                  builder: (context, setState) => MushafBookmark(
+                    lifted: lifted,
+                    onLiftedChanged: (value) {
+                      if (value) log.add('diangkat');
+                      setState(() => lifted = value);
+                    },
+                  ),
+                ),
               ),
             ],
           ),
@@ -57,14 +66,16 @@ void main() {
 
     // di luar pembatas sentuhan sampai ke halaman
     await tester.tapAt(const Offset(20, 700));
-    expect(r.log, ['halaman']);
+    expect(r.log, ['diangkat', 'halaman']);
   });
 
-  testWidgets('geser ke atas: pembatas dibuka', (tester) async {
+  testWidgets('geser ke atas: ujung pembatas masih terlihat', (tester) async {
     final r = await pump(tester);
     await tester.fling(find.byType(Image), const Offset(0, -300), 1200);
     await tester.pumpAndSettle();
-    expect(r.log, ['dilepas']);
+    expect(r.log, ['diangkat']);
+    expect(topOf(tester), lessThan(-200));
+    expect(tester.getBottomLeft(find.byType(Image)).dy, greaterThan(0));
   });
 
   testWidgets('geser sedikit: kembali ke tempatnya', (tester) async {

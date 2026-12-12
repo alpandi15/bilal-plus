@@ -12,14 +12,19 @@ const _aspect = 789 / 1994;
 ///
 /// - Ketuk: pembatas naik & tersembunyi, hanya ujung bawahnya yang mengintip
 ///   di tepi atas halaman. Ketuk ujungnya untuk menurunkannya lagi.
-/// - Geser ke atas: pembatas dibuka (dilepas dari halaman) - [onRemoved].
+/// - Geser ke atas: pembatas terangkat sampai ujungnya mengintip.
 ///
 /// Hanya gambar pembatas yang menangkap sentuhan; bagian halaman lain tetap
 /// bisa diketuk & digeser seperti biasa.
 class MushafBookmark extends StatefulWidget {
-  const MushafBookmark({super.key, required this.onRemoved});
+  const MushafBookmark({
+    super.key,
+    required this.lifted,
+    required this.onLiftedChanged,
+  });
 
-  final VoidCallback onRemoved;
+  final bool lifted;
+  final ValueChanged<bool> onLiftedChanged;
 
   @override
   State<MushafBookmark> createState() => _MushafBookmarkState();
@@ -35,12 +40,6 @@ class _MushafBookmarkState extends State<MushafBookmark>
     value: 1,
   );
 
-  /// Dilepas: 0 -> 1 terbang ke atas & memudar.
-  late final _out = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 380),
-  );
-
   /// Kembali ke posisi semula setelah geseran yang tidak cukup jauh.
   late final _snap = AnimationController(
     vsync: this,
@@ -50,7 +49,6 @@ class _MushafBookmarkState extends State<MushafBookmark>
   /// Geseran jari (negatif = ke atas).
   double _drag = 0;
   double _snapFrom = 0;
-  bool _removed = false;
 
   @override
   void initState() {
@@ -61,37 +59,31 @@ class _MushafBookmarkState extends State<MushafBookmark>
       ),
     );
     Future<void>.delayed(const Duration(milliseconds: 250), () {
-      if (mounted) _show();
+      if (mounted && !widget.lifted) _animateFold();
     });
+  }
+
+  @override
+  void didUpdateWidget(MushafBookmark oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.lifted != oldWidget.lifted) _animateFold();
   }
 
   @override
   void dispose() {
     _fold.dispose();
-    _out.dispose();
     _snap.dispose();
     super.dispose();
   }
 
-  bool get _folded => _fold.value > 0.5;
-
-  void _show() => _fold.animateTo(0, curve: Curves.easeOutBack);
+  void _animateFold() => _fold.animateTo(
+    widget.lifted ? 1 : 0,
+    curve: widget.lifted ? Curves.easeInOutCubic : Curves.easeOutBack,
+  );
 
   void _toggle() {
     HapticFeedback.selectionClick();
-    if (_folded) {
-      _show();
-    } else {
-      _fold.animateTo(1, curve: Curves.easeInOutCubic);
-    }
-  }
-
-  Future<void> _remove() async {
-    if (_removed) return;
-    _removed = true;
-    HapticFeedback.lightImpact();
-    await _out.forward();
-    if (mounted) widget.onRemoved();
+    widget.onLiftedChanged(!widget.lifted);
   }
 
   void _onDragUpdate(DragUpdateDetails d) {
@@ -102,10 +94,14 @@ class _MushafBookmarkState extends State<MushafBookmark>
 
   void _onDragEnd(DragEndDetails d, double height) {
     final v = d.velocity.pixelsPerSecond.dy;
-    if (v < -450 || _drag < -height * 0.18) {
-      _remove();
-      return;
+    if (!widget.lifted && (v < -450 || _drag < -height * 0.18)) {
+      HapticFeedback.lightImpact();
+      widget.onLiftedChanged(true);
     }
+    _resetDrag();
+  }
+
+  void _resetDrag() {
     _snapFrom = _drag;
     _snap.forward(from: 0);
   }
@@ -124,10 +120,9 @@ class _MushafBookmarkState extends State<MushafBookmark>
       final travel = h - peek;
       return ClipRect(
         child: AnimatedBuilder(
-          animation: Listenable.merge([_fold, _out]),
+          animation: _fold,
           builder: (context, child) {
-            final top =
-                -travel * _fold.value + _drag - _out.value * (h + 40) - 2;
+            final top = -travel * _fold.value + _drag - 2;
             return Stack(
               clipBehavior: Clip.none,
               children: [
@@ -136,23 +131,23 @@ class _MushafBookmarkState extends State<MushafBookmark>
                   left: (c.maxWidth - w) / 2,
                   width: w,
                   height: h,
-                  child: Opacity(
-                    opacity: (1 - _out.value * 0.7).clamp(0.0, 1.0),
-                    child: child,
-                  ),
+                  child: child!,
                 ),
               ],
             );
           },
           child: Semantics(
             label: 'Pembatas halaman',
-            hint: 'Ketuk untuk menyembunyikan, geser ke atas untuk membuka',
+            hint: widget.lifted
+                ? 'Ketuk untuk menurunkan pembatas'
+                : 'Ketuk atau geser ke atas untuk membaca',
             button: true,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: _toggle,
               onVerticalDragUpdate: _onDragUpdate,
               onVerticalDragEnd: (d) => _onDragEnd(d, h),
+              onVerticalDragCancel: _resetDrag,
               child: Image.asset(
                 mushafBookmarkAsset,
                 width: w,

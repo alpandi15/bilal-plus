@@ -15,6 +15,7 @@ import 'package:rindu_ramadan/services/quran_index.dart';
 import 'package:rindu_ramadan/services/quran_text.dart';
 import 'package:rindu_ramadan/services/user_location_controller.dart';
 import 'package:rindu_ramadan/services/user_location_scope.dart';
+import 'package:rindu_ramadan/widgets/quran/mushaf_bookmark.dart';
 import 'package:rindu_ramadan/widgets/quran/quran_goto.dart';
 import 'package:rindu_ramadan/widgets/quran/quran_ornaments.dart';
 
@@ -134,6 +135,7 @@ void main() {
       await tester.pumpAndSettle();
       final marked = settings.mushafLastMarkedAyah!;
       expect(marked, ayahIndex(2, 8));
+      expect(find.byType(MushafBookmark), findsOneWidget);
 
       await tester.drag(find.byType(PageView), const Offset(400, 0));
       await tester.pumpAndSettle();
@@ -155,11 +157,38 @@ void main() {
       await tester.pumpAndSettle();
       expect(highlight(const Color(0x27F59E0B)), findsNothing);
       expect(highlight(const Color(0x66F59E0B)), findsWidgets);
+      expect(
+        tester.widget<MushafBookmark>(find.byType(MushafBookmark)).lifted,
+        isTrue,
+      );
+      expect(settings.mushafLastMarkedAyah, marked);
 
       final reopened = AppSettingsController();
       await reopened.init();
       expect(reopened.mushafLastMarkedAyah, marked);
       reopened.dispose();
+    });
+
+    testWidgets('mushaf: melanjutkan bacaan dengan pita yang bisa diangkat', (
+      tester,
+    ) async {
+      final marked = ayahIndex(2, 8);
+      await settings.setMushafLastMarkedAyah(marked);
+      await open(tester, const MushafPage(page: 4, bookmark: true));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      expect(find.text('Juz 1 | Hlm. 3'), findsOneWidget);
+
+      final ribbon = find.byType(MushafBookmark);
+      final ribbonImage = find.descendant(
+        of: ribbon,
+        matching: find.byType(Image),
+      );
+      expect(tester.widget<MushafBookmark>(ribbon).lifted, isFalse);
+      await tester.tap(ribbonImage);
+      await tester.pumpAndSettle();
+      expect(tester.widget<MushafBookmark>(ribbon).lifted, isTrue);
+      expect(settings.mushafLastMarkedAyah, marked);
     });
 
     testWidgets('per surah: tab & pergi ke halaman', (tester) async {

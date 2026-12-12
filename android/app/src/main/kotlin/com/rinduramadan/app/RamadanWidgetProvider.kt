@@ -153,26 +153,19 @@ class RamadanWidgetProvider : HomeWidgetProvider() {
                 HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java),
             )
 
-            // Ukuran menentukan apa yang tampil, supaya tak ada teks terpotong:
-            // - sempit (< 140dp, 1-2 sel kecil): angka mengecil, satuan pindah
-            //   ke baris judul, tanggal & status disembunyikan
-            // - pendek (< 140dp): tanggal disembunyikan; narasi hanya >= 190dp
-            // - status tanggal (perkiraan / pilihanmu) hanya bila cukup lebar
+            // Ukuran kecil memindahkan satuan ke bawah angka, menyisakan ruang
+            // untuk tanggal. Status panjang dan narasi mengikuti ukuran widget.
             val widthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 } ?: 160
             val heightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: 150
             val narrow = widthDp < 140
             val short = heightDp < 140
-            val compact = narrow || short
-            val pad = ((if (compact) 12 else 16) * context.resources.displayMetrics.density).toInt()
-            views.setViewPadding(R.id.ramadan_content, pad, pad * 7 / 8, pad, pad * 7 / 8)
             views.setTextViewTextSize(
                 R.id.ramadan_number,
                 TypedValue.COMPLEX_UNIT_SP,
-                if (narrow) 34f else if (short) 38f else 46f,
+                if (narrow || short) 40f else 55f,
             )
-            views.setViewVisibility(R.id.ramadan_unit, if (narrow) View.GONE else View.VISIBLE)
-            views.setViewVisibility(R.id.ramadan_date, if (compact) View.GONE else View.VISIBLE)
-            views.setViewVisibility(R.id.ramadan_note, if (compact || heightDp < 190) View.GONE else View.VISIBLE)
+            views.setViewVisibility(R.id.ramadan_unit, if (narrow || short) View.GONE else View.VISIBLE)
+            views.setViewVisibility(R.id.ramadan_note, if (heightDp < 175) View.GONE else View.VISIBLE)
             val showStatus = widthDp >= 200
 
             /** Isi teks; di widget sempit satuan menjadi judul & kepala dipendekkan. */
@@ -189,7 +182,7 @@ class RamadanWidgetProvider : HomeWidgetProvider() {
                 views.setTextViewText(R.id.ramadan_unit, unit)
                 views.setTextViewText(
                     R.id.ramadan_title,
-                    if (narrow) shortTitle else title,
+                    if (narrow || short) shortTitle else title,
                 )
             }
 

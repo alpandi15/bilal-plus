@@ -20,6 +20,7 @@ import es.antonborri.home_widget.HomeWidgetPlugin
 import es.antonborri.home_widget.HomeWidgetProvider
 import org.json.JSONObject
 import java.util.Calendar
+import java.util.Locale
 import java.util.TimeZone
 
 /**
@@ -59,7 +60,7 @@ class QuranWidgetProvider : HomeWidgetProvider() {
         private const val CHART_MIN_HEIGHT_DP = 260
 
         /** Tinggi kotak target hari ini (teks + bar + jarak atas). */
-        private const val TARGET_H = 29
+        private const val TARGET_H = 22
 
         fun buildViews(context: Context, prefs: SharedPreferences, options: Bundle, now: Long): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.quran_widget_layout)
@@ -75,12 +76,12 @@ class QuranWidgetProvider : HomeWidgetProvider() {
             val heightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: 220
             val narrow = widthDp < 140
 
-            // Susunan menurut tinggi (dp), supaya tak ada yang terpotong:
-            // kepala+juz+tombol+padding 104, cincin 78 (kecil 58), posisi 15
-            // (2 baris di widget sempit: 27), target 29.
-            val posH = if (narrow) 27 else 15
-            val bigRing = heightDp >= 104 + 78 + posH + TARGET_H
-            val base = 104 + if (bigRing) 78 else 58
+            // Kepala, Juz, aksi, dan padding memakai sekitar 73dp. Sisakan ruang
+            // untuk posisi & target sebelum memakai cincin besar.
+            val posH = if (narrow) 25 else 15
+            val baseWithoutRing = 73
+            val bigRing = heightDp >= baseWithoutRing + 81 + posH + TARGET_H
+            val base = baseWithoutRing + if (bigRing) 81 else 60
             val showPosition = heightDp >= base + posH
             val showTarget = heightDp >= base + posH + TARGET_H
             val ring = if (bigRing) R.id.qw_ring else R.id.qw_ring_small
@@ -88,6 +89,7 @@ class QuranWidgetProvider : HomeWidgetProvider() {
             views.setViewVisibility(R.id.qw_ring_box, if (bigRing) View.VISIBLE else View.GONE)
             views.setViewVisibility(R.id.qw_ring_box_small, if (bigRing) View.GONE else View.VISIBLE)
             views.setViewVisibility(R.id.qw_position, if (showPosition) View.VISIBLE else View.GONE)
+            views.setViewVisibility(R.id.qw_chart, View.GONE)
 
             val root = prefs.getString("quran_json", null)?.let {
                 try { JSONObject(it) } catch (_: Exception) { null }
@@ -136,20 +138,21 @@ class QuranWidgetProvider : HomeWidgetProvider() {
             val cal = Calendar.getInstance(TimeZone.getTimeZone(root.optString("tzId", "Asia/Jakarta")))
                 .apply { timeInMillis = now }
             val today = "%04d-%02d-%02d".format(
+                Locale.ROOT,
                 cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH),
             )
             val days = root.optJSONArray("days")
             val day = days?.let { arr ->
                 (0 until arr.length()).map { arr.getJSONObject(it) }.firstOrNull { it.getString("date") == today }
             }
-            when {
-                day == null || !showTarget -> views.setViewVisibility(R.id.qw_target_box, View.GONE)
-                !day.optBoolean("hasTarget", false) -> {
+            views.setViewVisibility(R.id.qw_target_box, if (day != null && showTarget) View.VISIBLE else View.GONE)
+            if (day != null && showTarget) {
+                val hasTarget = day.optBoolean("hasTarget", false)
+                views.setViewVisibility(R.id.qw_pages, if (hasTarget) View.VISIBLE else View.GONE)
+                views.setViewVisibility(R.id.qw_target_bar, if (hasTarget) View.VISIBLE else View.GONE)
+                if (!hasTarget) {
                     views.setTextViewText(R.id.qw_target, if (narrow) "Atur target" else "Atur target khatam di aplikasi")
-                    views.setViewVisibility(R.id.qw_pages, View.GONE)
-                    views.setViewVisibility(R.id.qw_target_bar, View.GONE)
-                }
-                else -> {
+                } else {
                     val reached = day.optBoolean("reached", false)
                     val pagesLabel = day.optString("pagesLabel")
                     // teks terpanjang yang masih muat di samping x/y hlm
@@ -187,7 +190,6 @@ class QuranWidgetProvider : HomeWidgetProvider() {
                     )
                     views.setImageViewBitmap(R.id.qw_chart, bitmap)
                     views.setViewVisibility(R.id.qw_chart, View.VISIBLE)
-                    views.setViewVisibility(R.id.qw_spacer, View.GONE)
                 }
             }
             return views
@@ -218,15 +220,17 @@ class QuranWidgetProvider : HomeWidgetProvider() {
             val canvas = Canvas(bitmap)
 
             val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0xFFB9D3CB.toInt()
+                color = context.getColor(R.color.widget_soft)
                 textSize = 8f * d
                 textAlign = Paint.Align.CENTER
+                setShadowLayer(1.5f * d, 0f, d, 0xD9000915.toInt())
             }
             val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = 0xFFF4F1EA.toInt()
                 textSize = 7.5f * d
                 textAlign = Paint.Align.CENTER
                 typeface = Typeface.DEFAULT_BOLD
+                setShadowLayer(1.5f * d, 0f, d, 0xD9000915.toInt())
             }
             val labelH = 12f * d
             val valueH = 10f * d
@@ -235,7 +239,7 @@ class QuranWidgetProvider : HomeWidgetProvider() {
             val slot = w / 7f
             val barW = (slot * 0.5f).coerceAtMost(16f * d)
             val max = (values.maxOrNull() ?: 0.0).coerceAtLeast(1.0)
-            val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x1FF2D38A }
+            val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x30C2D5EB }
 
             values.forEachIndexed { i, v ->
                 val cx = slot * i + slot / 2
@@ -249,8 +253,8 @@ class QuranWidgetProvider : HomeWidgetProvider() {
                     val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         shader = LinearGradient(
                             0f, top, 0f, barAreaBottom,
-                            if (i == 6) 0xFFF6DFA4.toInt() else 0xCCF2D38A.toInt(),
-                            if (i == 6) 0xFFD9A94E.toInt() else 0x99D9A94E.toInt(),
+                            if (i == 6) 0xFFE5FFF5.toInt() else 0xCCE5FFF5.toInt(),
+                            if (i == 6) 0xFF87DCC4.toInt() else 0x9987DCC4.toInt(),
                             Shader.TileMode.CLAMP,
                         )
                     }
@@ -259,7 +263,7 @@ class QuranWidgetProvider : HomeWidgetProvider() {
                     canvas.drawText(label, cx, top - 2f * d, valuePaint)
                 }
                 labelPaint.isFakeBoldText = i == 6
-                labelPaint.color = if (i == 6) 0xFFF2D38A.toInt() else 0xFFB9D3CB.toInt()
+                labelPaint.color = context.getColor(if (i == 6) R.color.widget_mint else R.color.widget_soft)
                 canvas.drawText(labels[i], cx, h - 2f * d, labelPaint)
             }
             return bitmap

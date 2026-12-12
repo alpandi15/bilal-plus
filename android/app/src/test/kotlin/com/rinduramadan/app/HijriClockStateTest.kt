@@ -39,10 +39,13 @@ class HijriClockStateTest {
     }
 
     @Test
-    fun terbit_dilewati_dan_dzuhur_mengikuti_label_jumat() {
-        val clock = clock(at(11, 5))
-        assertEquals("Subuh", clock.current?.name)
-        assertEquals(ClockPrayer("Jumat", "12:05", at(11, 12, 5)), clock.next)
+    fun terbit_muncul_dan_dzuhur_mengikuti_label_jumat() {
+        val sunrise = ClockPrayer("sunrise", "Terbit", "06:00", at(11, 6))
+        assertEquals("Subuh", clock(at(11, 5)).current?.name)
+        assertEquals(sunrise, clock(at(11, 5)).next)
+        val clock = clock(at(11, 6))
+        assertEquals(sunrise, clock.current)
+        assertEquals(ClockPrayer("dhuhr", "Jumat", "12:05", at(11, 12, 5)), clock.next)
     }
 
     @Test

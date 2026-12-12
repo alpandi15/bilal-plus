@@ -4,6 +4,20 @@ Aturan nomor versi: angka terakhir untuk perbaikan & fitur kecil, angka
 tengah untuk banyak fitur baru sekaligus, angka pertama hanya bila perlu
 pembaruan wajib. Angka di belakang `+` adalah nomor build (selalu naik).
 
+## 1.19.1 (build 35) · 12 Desember 2026
+
+- **Widget layar utama** (Jam Hijriah, Qur’an, Ramadan, Semangat Sholat)
+  tampil baru: tembus pandang menyatu dengan wallpaper, teks lebih besar dan
+  tetap terbaca berkat bayangan halus.
+- Waktu sholat di widget kini punya **ikon** (fajar, terbit, siang, sore,
+  senja, malam). Di Semangat Sholat, sholat yang sudah tercatat berganti
+  tanda centang.
+- **Jam Hijriah** ikut menampilkan waktu **Terbit**.
+- **Mushaf**: pita pembatas bacaan muncul di halaman penanda atau halaman
+  terakhir dibaca. Ketuk atau geser ke atas untuk mengangkatnya, ketuk
+  ujungnya untuk menurunkannya lagi. Penanda tidak lagi terhapus saat pita
+  digeser. Pita bisa dimatikan lewat menu **Pembatas bacaan**.
+
 ## 1.19.0 (build 34) · 11 Desember 2026
 
 - **Jam Hijriah** hadir sebagai widget layar utama Android. Tanggal Hijriah

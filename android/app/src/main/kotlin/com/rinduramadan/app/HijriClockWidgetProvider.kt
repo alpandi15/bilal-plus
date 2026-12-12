@@ -149,19 +149,23 @@ class HijriClockWidgetProvider : HomeWidgetProvider() {
 
             val previous = snapshot.prayers?.current
             val next = snapshot.prayers?.next
-            views.setViewVisibility(R.id.hcw_previous, if (previous == null) View.GONE else View.VISIBLE)
-            views.setTextViewText(R.id.hcw_previous, previous?.let { "${it.name} · ${it.time}" })
-            views.setTextViewText(R.id.hcw_next, next?.let { "${it.name} · ${it.time}" }
+            views.setViewVisibility(R.id.hcw_previous_row, if (previous == null) View.GONE else View.VISIBLE)
+            views.setImageViewResource(R.id.hcw_previous_icon, widgetPrayerIcon(previous?.key))
+            views.setImageViewResource(R.id.hcw_next_icon, widgetPrayerIcon(next?.key))
+            views.setViewVisibility(R.id.hcw_next_icon, if (next == null) View.GONE else View.VISIBLE)
+            views.setTextViewText(R.id.hcw_previous, previous?.let { "${it.name} ${it.time}" })
+            views.setTextViewText(R.id.hcw_next, next?.let { "${it.name} ${it.time}" }
                 ?: context.getString(R.string.hijri_clock_no_schedule))
             views.setViewVisibility(R.id.hcw_countdown, if (next == null) View.GONE else View.VISIBLE)
             if (next != null) {
-                views.setContentDescription(R.id.hcw_next, "Sholat berikutnya ${next.name} ${next.time}")
+                views.setContentDescription(R.id.hcw_next, "Waktu berikutnya ${next.name} ${next.time}")
                 views.setChronometerCountDown(R.id.hcw_countdown, true)
                 val base = SystemClock.elapsedRealtime() + (next.at - snapshot.now)
                 views.setChronometer(R.id.hcw_countdown, base, null, true)
             }
             return views
         }
+
     }
 }
 

@@ -88,6 +88,7 @@ class SemangatWidgetProvider : HomeWidgetProvider() {
             Triple(R.id.sw_col_3, R.id.sw_dot_3, R.id.sw_name_3),
             Triple(R.id.sw_col_4, R.id.sw_dot_4, R.id.sw_name_4),
         )
+        private val PRAYER_ICON_KEYS = PRAYER_KEYS.filterNot { it == "sunrise" }
 
         internal class Prayer(
             val id: Int,
@@ -176,10 +177,6 @@ class SemangatWidgetProvider : HomeWidgetProvider() {
 
             val widthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 } ?: 250
             val heightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: 150
-            // widget pendek: nama sholat di bawah bulatan disembunyikan
-            val showNames = heightDp >= 130
-            DOTS.forEach { (_, _, name) -> views.setViewVisibility(name, if (showNames) View.VISIBLE else View.GONE) }
-
             val loaded = load(prefs, now)
             if (loaded == null) {
                 views.setTextViewText(R.id.sw_kicker, "SEMANGAT SHOLAT")
@@ -225,7 +222,7 @@ class SemangatWidgetProvider : HomeWidgetProvider() {
             // widget pendek: huruf sedikit lebih kecil
             val textSp = if (heightDp < 130) 13f else 14f
             views.setTextViewTextSize(R.id.sw_message, TypedValue.COMPLEX_UNIT_SP, textSp)
-            val room = (widthDp - 32).toFloat()
+            val room = (widthDp - 24).toFloat()
             // Hari Tarwiyah/Arafah (puasa sunnah) & malam sebelumnya
             val fastItem = day.optInt("fastItem", 0)
             var fastDone = day.optJSONArray("items")?.let { arr ->
@@ -279,7 +276,7 @@ class SemangatWidgetProvider : HomeWidgetProvider() {
             views.setTextViewText(R.id.sw_message, message)
             views.setContentDescription(R.id.sw_root, message)
 
-            // lima waktu: hanya tampilan - tanpa warna "terlambat"
+            // Ikon waktu untuk sholat yang terbuka, centang untuk yang selesai.
             val current = currentPrayer(sholat, now)
             DOTS.forEachIndexed { i, (col, dot, name) ->
                 val p = sholat.getOrNull(i)
@@ -292,14 +289,23 @@ class SemangatWidgetProvider : HomeWidgetProvider() {
                 val isNow = p == current && !p.done && !p.excused
                 views.setImageViewResource(
                     dot,
-                    when {
-                        p.excused -> R.drawable.tracker_dot_off
-                        p.done -> R.drawable.tracker_dot_done
-                        isNow -> R.drawable.tracker_dot_now
-                        else -> R.drawable.tracker_dot_todo
-                    },
+                    if (p.done && !p.excused) R.drawable.tracker_ic_check
+                    else widgetPrayerIcon(PRAYER_ICON_KEYS[i]),
                 )
-                views.setTextColor(name, if (isNow) 0xFFF2D38A.toInt() else 0xFFB9D3CB.toInt())
+                val color = context.getColor(when {
+                    p.excused -> R.color.widget_muted
+                    p.done || isNow -> R.color.widget_mint
+                    else -> R.color.widget_soft
+                })
+                views.setInt(dot, "setColorFilter", color)
+                views.setTextColor(name, color)
+                val status = when {
+                    p.excused -> "rehat"
+                    p.done -> "tercatat"
+                    isNow -> "waktunya sekarang"
+                    else -> "belum tercatat"
+                }
+                views.setContentDescription(col, "${p.name}, $status")
             }
             return views
         }

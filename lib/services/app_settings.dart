@@ -150,7 +150,7 @@ class AppSettingsController extends ChangeNotifier {
   bool _mushafBookmark = true;
   int? _mushafLastMarkedAyah;
 
-  /// Sorot posisi terakhir saat melanjutkan mushaf tanpa penanda ayat.
+  /// Tampilkan pita pembatas di halaman yang ditandai atau dilanjutkan.
   bool get mushafBookmark => _mushafBookmark;
 
   /// Ayat tempat pengguna berhenti membaca di mushaf.

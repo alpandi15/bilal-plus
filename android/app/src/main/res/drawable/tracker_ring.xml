@@ -1,6 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- progressDrawable ProgressBar melingkar: jalur emas samar + busur emas
-     yang panjangnya mengikuti level (0..10000) dari ProgressBar. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:id="@android:id/background">
         <shape
@@ -8,7 +6,7 @@
             android:innerRadiusRatio="2.7"
             android:thicknessRatio="11"
             android:useLevel="false">
-            <solid android:color="#2EF2D38A" />
+            <solid android:color="#55C2D5EB" />
         </shape>
     </item>
     <item android:id="@android:id/progress">
@@ -24,8 +22,8 @@
                 android:useLevel="true">
                 <gradient
                     android:type="sweep"
-                    android:startColor="#F6DFA4"
-                    android:endColor="#D9A94E" />
+                    android:startColor="#E5FFF5"
+                    android:endColor="#87DCC4" />
             </shape>
         </rotate>
     </item>

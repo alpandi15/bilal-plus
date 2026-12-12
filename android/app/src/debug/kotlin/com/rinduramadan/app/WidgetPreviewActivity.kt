@@ -2,10 +2,14 @@ package com.rinduramadan.app
 
 import android.app.Activity
 import android.appwidget.AppWidgetManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.os.Bundle
+import android.view.View
 import android.widget.FrameLayout
 import es.antonborri.home_widget.HomeWidgetPlugin
+import java.io.File
 
 /**
  * Pratinjau widget layar utama (build debug saja): menyusun RemoteViews
@@ -13,14 +17,15 @@ import es.antonborri.home_widget.HomeWidgetPlugin
  * Activity biasa. Ekstra intent: `widget` = prayer (bawaan) / ibadah /
  * quran / ramadan / semangat / hafalan, `w`/`h` ukuran widget (dp), `now` epoch ms untuk meniru jam
  * tertentu (mis. malam hari). Ketukan di pratinjau menjalankan
- * PendingIntent yang sama dengan widget sungguhan.
+ * PendingIntent yang sama dengan widget sungguhan. `export=true` menyimpan
+ * PNG dengan alfa asli di cache/widget-preview.png.
  */
 class WidgetPreviewActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val density = resources.displayMetrics.density
-        val w = intent.getIntExtra("w", 250)
-        val h = intent.getIntExtra("h", 150)
+        val w = intent.getIntExtra("w", 250).coerceIn(1, 520)
+        val h = intent.getIntExtra("h", 150).coerceIn(1, 520)
         val now = intent.getLongExtra("now", System.currentTimeMillis())
 
         val options = Bundle().apply {
@@ -28,7 +33,8 @@ class WidgetPreviewActivity : Activity() {
             putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, h)
         }
         val prefs = HomeWidgetPlugin.getData(this)
-        val views = when (intent.getStringExtra("widget")) {
+        val widget = intent.getStringExtra("widget")
+        val views = when (widget) {
             "ibadah" -> IbadahWidgetProvider.buildViews(this, prefs, options, now)
             "quran" -> QuranWidgetProvider.buildViews(this, prefs, options, now)
             "ramadan" -> RamadanWidgetProvider.buildViews(this, prefs, options, now)
@@ -39,7 +45,11 @@ class WidgetPreviewActivity : Activity() {
             else -> PrayerWidgetProvider.buildPreview(this, prefs, options, now)
         }
 
-        val host = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#FFFAF3")) }
+        val backdrop = when (widget) {
+            "jam-hijriah", "quran", "ramadan", "semangat" -> Color.BLACK
+            else -> Color.parseColor("#FFFAF3")
+        }
+        val host = FrameLayout(this).apply { setBackgroundColor(backdrop) }
         val card = FrameLayout(this)
         host.addView(
             card,
@@ -48,6 +58,22 @@ class WidgetPreviewActivity : Activity() {
             },
         )
         card.addView(views.apply(this, card))
+        if (intent.getBooleanExtra("export", false)) {
+            card.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
+                override fun onLayoutChange(
+                    view: View, left: Int, top: Int, right: Int, bottom: Int,
+                    oldLeft: Int, oldTop: Int, oldRight: Int, oldBottom: Int,
+                ) {
+                    view.removeOnLayoutChangeListener(this)
+                    val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+                    view.draw(Canvas(bitmap))
+                    File(cacheDir, "widget-preview.png").outputStream().use {
+                        bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+                    }
+                    bitmap.recycle()
+                }
+            })
+        }
         setContentView(host)
     }
 }

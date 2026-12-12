@@ -13,6 +13,7 @@ import '../../services/tajweed.dart';
 import '../../services/user_location_scope.dart';
 import '../../utils/date_key.dart';
 import '../../widgets/arabic_font.dart';
+import '../../widgets/quran/mushaf_bookmark.dart';
 import '../../widgets/quran/quran_goto.dart';
 import '../../widgets/quran/quran_note_sheet.dart';
 import '../../widgets/quran/quran_ornaments.dart';
@@ -41,7 +42,7 @@ class MushafPage extends StatefulWidget {
 
   final int page;
 
-  /// Saat melanjutkan bacaan, buka penanda atau sorot posisi terakhir.
+  /// Saat melanjutkan bacaan, tampilkan pembatas dan sorot posisi terakhir.
   final bool bookmark;
 
   /// Ayat global yang disorot saat dibuka.
@@ -61,6 +62,7 @@ class _MushafPageState extends State<MushafPage> {
   Timer? _highlightTimer;
   int? _resumeAyah;
   bool _showNearby = false;
+  late bool _ribbonLifted = widget.ayah != null;
   int _reveal = 0;
 
   @override
@@ -105,10 +107,12 @@ class _MushafPageState extends State<MushafPage> {
     final page = text.pageOfAyah(ayah);
     setState(() {
       _resumeAyah = ayah;
+      _ribbonLifted = true;
       _startPage = page;
       _reveal++;
+      _selected = null;
     });
-    _jumpTo(page);
+    if (page != _page) _jumpTo(page);
     _highlightNearby();
   }
 
@@ -220,7 +224,10 @@ class _MushafPageState extends State<MushafPage> {
             : () async {
                 Navigator.pop(sheet);
                 final remove = settings.mushafLastMarkedAyah == a.index;
-                setState(() => _resumeAyah = null);
+                setState(() {
+                  _resumeAyah = null;
+                  _ribbonLifted = true;
+                });
                 await settings.setMushafLastMarkedAyah(remove ? null : a.index);
                 if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -272,9 +279,8 @@ class _MushafPageState extends State<MushafPage> {
     final tajweed = settings?.quranTajweed ?? true;
     final font = settings?.quranFont ?? QuranFont.lpmq;
     final marked = settings?.mushafLastMarkedAyah;
-    final resume = marked != null || (settings?.mushafBookmark ?? true)
-        ? _resumeAyah
-        : null;
+    final bookmarkAyah = marked ?? _resumeAyah;
+    final showRibbon = settings?.mushafBookmark ?? true;
     final maxFont = (settings?.readerSize ?? 28).clamp(22.0, 40.0);
     final first = text?.ayahsOnPage(_page).first;
 
@@ -336,8 +342,13 @@ class _MushafPageState extends State<MushafPage> {
                         case 'surah':
                           _openSurahMode();
                         case 'bookmark':
-                          final on = !(settings?.mushafBookmark ?? true);
-                          settings?.setMushafBookmark(on);
+                          settings?.setMushafBookmark(!showRibbon);
+                          if (!showRibbon) {
+                            setState(() {
+                              _resumeAyah ??= marked ?? first?.index;
+                              _ribbonLifted = false;
+                            });
+                          }
                       }
                     },
                     itemBuilder: (_) => [
@@ -361,8 +372,8 @@ class _MushafPageState extends State<MushafPage> {
                       ),
                       CheckedPopupMenuItem(
                         value: 'bookmark',
-                        checked: settings?.mushafBookmark ?? true,
-                        child: const Text('Sorot posisi saat melanjutkan'),
+                        checked: showRibbon,
+                        child: const Text('Pembatas bacaan'),
                       ),
                       const PopupMenuDivider(),
                       const PopupMenuItem(
@@ -387,19 +398,38 @@ class _MushafPageState extends State<MushafPage> {
                         _remember();
                       },
                       itemBuilder: (context, i) {
-                        return _MushafSheet(
-                          key: ValueKey(i + 1),
-                          text: text,
-                          page: i + 1,
-                          tajweed: tajweed,
-                          font: font,
-                          maxFont: maxFont,
-                          selected: _selected,
-                          marked: marked,
-                          resume: _page == i + 1 ? resume : null,
-                          showNearby: _showNearby,
-                          reveal: _reveal,
-                          onTap: _onAyahTap,
+                        final page = i + 1;
+                        return Stack(
+                          key: ValueKey(page),
+                          fit: StackFit.expand,
+                          children: [
+                            _MushafSheet(
+                              text: text,
+                              page: page,
+                              tajweed: tajweed,
+                              font: font,
+                              maxFont: maxFont,
+                              selected: _selected,
+                              marked: marked,
+                              resume: _page == page ? _resumeAyah : null,
+                              showNearby: _showNearby,
+                              reveal: _reveal,
+                              onTap: _onAyahTap,
+                            ),
+                            if (showRibbon &&
+                                bookmarkAyah != null &&
+                                text.pageOfAyah(bookmarkAyah) == page)
+                              MushafBookmark(
+                                lifted: _ribbonLifted,
+                                onLiftedChanged: (lifted) {
+                                  if (lifted) {
+                                    _openBookmark(bookmarkAyah);
+                                  } else {
+                                    setState(() => _ribbonLifted = false);
+                                  }
+                                },
+                              ),
+                          ],
                         );
                       },
                     ),
@@ -414,7 +444,6 @@ class _MushafPageState extends State<MushafPage> {
 /// Satu halaman mushaf di dalam bingkai.
 class _MushafSheet extends StatefulWidget {
   const _MushafSheet({
-    super.key,
     required this.text,
     required this.page,
     required this.tajweed,
