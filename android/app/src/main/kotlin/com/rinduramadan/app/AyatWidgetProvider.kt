@@ -3,8 +3,14 @@ package com.rinduramadan.app
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.SharedPreferences
+import android.graphics.Paint
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
@@ -97,15 +103,21 @@ class AyatWidgetProvider : HomeWidgetProvider() {
                     Uri.parse("rinduramadan://ayat?s=$surah&a=$n"),
                 ),
             )
-            views.setTextViewText(R.id.aw_kicker, "AYAT HARI INI · ${entry.optString("name").uppercase()}")
+            val surahName = entry.optString("name").uppercase()
+            // sempit: cukup nama surah supaya tidak terpotong
+            views.setTextViewText(R.id.aw_kicker, if (widthDp < 230) surahName else "AYAT HARI INI · $surahName")
             views.setTextViewText(R.id.aw_ref, "$surah:$n")
 
             val density = context.resources.displayMetrics.density
-            // padding 22, kepala 16, panel ayat (margin 8 + padding 12); terjemahan 3 baris ±44
-            val fixed = 22 + 16 + 20
-            val showTranslation = heightDp - fixed - 44 >= 56
-            val ayahH = heightDp - fixed - (if (showTranslation) 44 else 0)
-            val ayahW = widthDp - 28 - 12
+            val translation = entry.optString("tr")
+            val ayahW = widthDp - 24
+            // padding 18, kepala 15, jarak ayat 6; terjemahan (jarak 4) sebanyak
+            // baris yang muat, maks. 3 - ayat minimal 60dp
+            val fixed = 18 + 15 + 6
+            val roomLines = (heightDp - fixed - AYAH_MIN_DP - 4) / TRANSLATION_LINE_DP
+            val lines = minOf(roomLines, MAX_TRANSLATION_LINES, translationLines(context, translation, ayahW))
+                .coerceAtLeast(0)
+            val ayahH = heightDp - fixed - (if (lines > 0) 4 + lines * TRANSLATION_LINE_DP else 0)
             val bitmap = HafalanWidgetProvider.renderAyah(
                 context,
                 entry.optString("ar"),
@@ -118,9 +130,33 @@ class AyatWidgetProvider : HomeWidgetProvider() {
             views.setViewVisibility(R.id.aw_empty, View.GONE)
             views.setImageViewBitmap(R.id.aw_ayah, bitmap)
             views.setContentDescription(R.id.aw_ayah, "${entry.optString("name")} ayat $n")
-            views.setViewVisibility(R.id.aw_translation, if (showTranslation) View.VISIBLE else View.GONE)
-            views.setTextViewText(R.id.aw_translation, entry.optString("tr"))
+            views.setViewVisibility(R.id.aw_translation, if (lines > 0) View.VISIBLE else View.GONE)
+            views.setInt(R.id.aw_translation, "setMaxLines", lines.coerceAtLeast(1))
+            views.setTextViewText(R.id.aw_translation, translation)
             return views
+        }
+
+        private const val AYAH_MIN_DP = 60
+        private const val MAX_TRANSLATION_LINES = 3
+
+        /** Tinggi satu baris terjemahan (11sp + jarak 2dp). */
+        private const val TRANSLATION_LINE_DP = 15
+
+        /** Jumlah baris [text] pada ukuran terjemahan (11sp) selebar [widthDp]. */
+        private fun translationLines(context: Context, text: String, widthDp: Int): Int {
+            if (text.isBlank()) return 0
+            val metrics = context.resources.displayMetrics
+            val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 11f, metrics)
+            }
+            val width = (widthDp * metrics.density).toInt().coerceAtLeast(1)
+            val layout = if (Build.VERSION.SDK_INT >= 23) {
+                StaticLayout.Builder.obtain(text, 0, text.length, paint, width).build()
+            } else {
+                @Suppress("DEPRECATION")
+                StaticLayout(text, paint, width, Layout.Alignment.ALIGN_CENTER, 1f, 0f, false)
+            }
+            return layout.lineCount
         }
     }
 }

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Tombol "Lanjut baca": pil emas. -->
+<!-- Tombol utama widget transparan ("Hafal"): pil mint. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
     <corners android:radius="99dp" />
     <gradient
         android:angle="0"
-        android:startColor="#F6DFA4"
-        android:endColor="#D9A94E" />
+        android:startColor="#E5FFF5"
+        android:endColor="#87DCC4" />
 </shape>

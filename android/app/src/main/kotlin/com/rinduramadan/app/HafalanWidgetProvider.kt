@@ -21,6 +21,7 @@ import android.text.StaticLayout
 import android.text.TextDirectionHeuristics
 import android.text.TextPaint
 import android.text.TextUtils
+import android.text.style.CharacterStyle
 import android.text.style.ForegroundColorSpan
 import android.util.TypedValue
 import android.view.View
@@ -103,8 +104,13 @@ class HafalanWidgetProvider : HomeWidgetProvider() {
         private const val CUE_MIN_SP = 16f
         private const val CUE_LINE_SPACING = 0.78f
 
-        private const val CREAM = 0xFFF4F1EA.toInt()
-        private const val GOLD = 0xFFF2D38A.toInt()
+        /** Di bawah lebar ini (dp) label "Ayat N" tak muat di samping kedua tombol. */
+        private const val NARROW_DP = 210
+
+        /** Warna teks ayat di widget transparan: putih + aksen mint. */
+        private const val TEXT = 0xFFFFFFFF.toInt()
+        private const val ACCENT = 0xFFA6EED8.toInt()
+        private const val SHADOW = 0xD9000915.toInt()
 
         private val typefaces = mutableMapOf<String, Typeface?>()
 
@@ -230,12 +236,12 @@ class HafalanWidgetProvider : HomeWidgetProvider() {
             val hidden = !cueMode && statePrefs(context).getBoolean(HIDDEN_KEY, false)
             val density = context.resources.displayMetrics.density
 
-            // ruang (dp): padding 22, kepala 16, bar 11, panel ayat (margin 8 +
-            // padding 12), kaki 36; terjemahan 2 baris ±32 bila masih lega
-            val fixed = 22 + 16 + 11 + 20 + 36
-            val showTranslation = !cueList && heightDp - fixed - 32 >= 56
-            val ayahH = heightDp - fixed - (if (showTranslation) 32 else 0)
-            val ayahW = widthDp - 28 - 12
+            // ruang (dp): padding 18, kepala 15, bar 9, jarak ayat 6, kaki 34;
+            // terjemahan 2 baris ±33 bila ayat masih kebagian 48dp
+            val fixed = 18 + 15 + 9 + 6 + 34
+            val showTranslation = !cueList && heightDp - fixed - 33 >= 48
+            val ayahH = heightDp - fixed - (if (showTranslation) 33 else 0)
+            val ayahW = widthDp - 24
             val font = root.optString("font", "lpmq")
             val pxW = (ayahW * density).toInt().coerceAtLeast(60)
             val pxH = (ayahH * density).toInt().coerceAtLeast(40)
@@ -273,7 +279,8 @@ class HafalanWidgetProvider : HomeWidgetProvider() {
             views.setTextViewText(R.id.hw_peek, peekLabel(cueMode, peeking, hidden))
             views.setOnClickPendingIntent(R.id.hw_peek, broadcast(context, ACTION_PEEK, null, 1))
             views.setViewVisibility(R.id.hw_done, View.VISIBLE)
-            views.setTextViewText(R.id.hw_done, if (cueMode) "✓ Ayat $number" else "✓ Hafal")
+            // widget sempit: nomor ayat pindah ke tombol (label di kiri dikosongkan)
+            views.setTextViewText(R.id.hw_done, if (cueMode || widthDp < NARROW_DP) "✓ Ayat $number" else "✓ Hafal")
             views.setOnClickPendingIntent(
                 R.id.hw_done,
                 broadcast(context, ACTION_HAFAL, Uri.parse("rinduramadan://hafalan/set?ayah=${next.optInt("i")}"), 2),
@@ -287,7 +294,8 @@ class HafalanWidgetProvider : HomeWidgetProvider() {
             "HAFALAN · ${name.uppercase()}" + if (due > 0) " · $due MURAJA'AH" else ""
 
         private fun label(cueList: Boolean, items: List<JSONObject>, number: Int, total: Int, widthDp: Int): String =
-            if (cueList && items.size > 1) {
+            if (widthDp < NARROW_DP) ""
+            else if (cueList && items.size > 1) {
                 val range = "${items.first().optInt("n")}-${items.last().optInt("n")}"
                 if (widthDp >= 230) "Ayat $range dari $total" else "Ayat $range"
             } else if (widthDp >= 230) "Ayat $number dari $total" else "Ayat $number"
@@ -320,7 +328,7 @@ class HafalanWidgetProvider : HomeWidgetProvider() {
 
         /**
          * Petunjuk mengalir seperti paragraf: ayat demi ayat bersambung dan
-         * baru turun bila baris penuh (nomor emas, kata awal krem, "…" samar),
+         * baru turun bila baris penuh (nomor mint, kata awal putih, "…" samar),
          * rata tengah, sebesar mungkin.
          *
          * Semua ayat diutamakan muat pada [CUE_MIN_SP] ke atas; bila tidak,
@@ -329,10 +337,7 @@ class HafalanWidgetProvider : HomeWidgetProvider() {
          */
         internal fun renderCue(context: Context, lines: List<CueLine>, font: String, w: Int, h: Int): Pair<Bitmap, Int> {
             val metrics = context.resources.displayMetrics
-            val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                typeface = typeface(context, font)
-                color = CREAM
-            }
+            val paint = textPaint(context, font)
             var fit: StaticLayout? = null
             var shown = lines.size
             search@ while (shown >= 1) {
@@ -364,11 +369,11 @@ class HafalanWidgetProvider : HomeWidgetProvider() {
                 if (i > 0) text.append("  ")
                 val start = text.length
                 text.append(l.prefix)
-                text.setSpan(ForegroundColorSpan(GOLD), start, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                text.setSpan(ForegroundColorSpan(ACCENT), start, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 text.append(NBSP).append(cueWords(l))
                 if (l.more) {
                     text.setSpan(
-                        ForegroundColorSpan(0x99F4F1EA.toInt()),
+                        ForegroundColorSpan(0xA6FFFFFF.toInt()),
                         text.length - 1,
                         text.length,
                         Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
@@ -405,6 +410,22 @@ class HafalanWidgetProvider : HomeWidgetProvider() {
             return views
         }
 
+        /** Teks ayat: putih berbayangan halus supaya terbaca di wallpaper apa pun. */
+        private fun textPaint(context: Context, font: String) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = typeface(context, font)
+            color = TEXT
+            val d = context.resources.displayMetrics.density
+            setShadowLayer(2.2f * d, 0f, d, SHADOW)
+        }
+
+        /** Kata yang ditutup: tanpa warna dan tanpa bayangan (bentuknya tak boleh terlihat). */
+        private class HiddenSpan : CharacterStyle() {
+            override fun updateDrawState(tp: TextPaint) {
+                tp.color = 0
+                tp.clearShadowLayer()
+            }
+        }
+
         private fun typeface(context: Context, font: String): Typeface? = typefaces.getOrPut(font) {
             val file = if (font == "uthmani") "UthmanicHafs_V18.ttf" else "LPMQ.ttf"
             try {
@@ -416,7 +437,7 @@ class HafalanWidgetProvider : HomeWidgetProvider() {
 
         /**
          * Ayat [text] rata tengah kanan-ke-kiri sebesar mungkin (34..13sp)
-         * dalam [w]x[h] px. [hidden]: hanya kata pertama (emas), kata lain
+         * dalam [w]x[h] px. [hidden]: hanya kata pertama (mint), kata lain
          * jadi blok samar di posisinya.
          */
         internal fun renderAyah(
@@ -428,17 +449,14 @@ class HafalanWidgetProvider : HomeWidgetProvider() {
             hidden: Boolean,
         ): Bitmap {
             val metrics = context.resources.displayMetrics
-            val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                typeface = typeface(context, font)
-                color = CREAM
-            }
+            val paint = textPaint(context, font)
             val spannable = SpannableString(text)
-            // kata pertama selalu emas (petunjuk); saat ditutup kata lain tak
-            // terlihat & diganti blok
+            // kata pertama selalu mint (petunjuk); saat ditutup kata lain tak
+            // terlihat (bayangannya juga) & diganti blok
             val firstEnd = text.indexOf(' ').let { if (it < 0) text.length else it }
-            spannable.setSpan(ForegroundColorSpan(GOLD), 0, firstEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            spannable.setSpan(ForegroundColorSpan(ACCENT), 0, firstEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             if (hidden && firstEnd < text.length) {
-                spannable.setSpan(ForegroundColorSpan(0), firstEnd, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                spannable.setSpan(HiddenSpan(), firstEnd, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
 
             var layout: StaticLayout? = null
@@ -462,7 +480,10 @@ class HafalanWidgetProvider : HomeWidgetProvider() {
             val bitmap = Bitmap.createBitmap(w, max(1, min(h, layout.height)), Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bitmap)
             if (hidden) {
-                val block = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x2EF4F1EA }
+                val block = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = 0x52FFFFFF
+                    setShadowLayer(paint.textSize * 0.06f, 0f, paint.textSize * 0.03f, 0x59000915)
+                }
                 val r = paint.textSize * 0.22f
                 var start = firstEnd
                 while (start < text.length) {

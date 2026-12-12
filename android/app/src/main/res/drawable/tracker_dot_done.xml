@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Sudah dicentang (tepat waktu, terlambat, maupun qadha - satu warna):
-     bulatan champagne penuh dengan centang hijau tua. -->
+     bulatan mint penuh dengan centang hijau tua. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <shape android:shape="oval">
             <gradient
                 android:angle="315"
-                android:startColor="#F6DFA4"
-                android:endColor="#D9A94E" />
+                android:startColor="#E5FFF5"
+                android:endColor="#87DCC4" />
         </shape>
     </item>
     <item

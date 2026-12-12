@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Gugur karena berhalangan: bulatan redup tanpa garis. -->
+<!-- Gugur karena berhalangan: cincin putus-putus redup. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
-    <solid android:color="#14FFFFFF" />
+    <stroke
+        android:width="1.2dp"
+        android:color="#73B8CDD8"
+        android:dashWidth="2dp"
+        android:dashGap="2dp" />
 </shape>

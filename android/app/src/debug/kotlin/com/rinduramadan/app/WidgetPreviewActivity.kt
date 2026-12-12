@@ -46,7 +46,7 @@ class WidgetPreviewActivity : Activity() {
         }
 
         val backdrop = when (widget) {
-            "jam-hijriah", "quran", "ramadan", "semangat" -> Color.BLACK
+            "jam-hijriah", "quran", "ramadan", "semangat", "ibadah", "hafalan", "ayat" -> Color.BLACK
             else -> Color.parseColor("#FFFAF3")
         }
         val host = FrameLayout(this).apply { setBackgroundColor(backdrop) }

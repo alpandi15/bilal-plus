@@ -4,6 +4,19 @@ Aturan nomor versi: angka terakhir untuk perbaikan & fitur kecil, angka
 tengah untuk banyak fitur baru sekaligus, angka pertama hanya bila perlu
 pembaruan wajib. Angka di belakang `+` adalah nomor build (selalu naik).
 
+## 1.19.2 (build 36) · 12 Desember 2026
+
+- Widget **Ibadah Harian**, **Hafalan**, dan **Ayat Hari Ini** kini ikut
+  tampilan tembus pandang yang menyatu dengan wallpaper, seperti widget
+  lainnya.
+- **Ibadah Harian**: lima waktu tampil dengan ikon waktunya di dalam
+  lingkaran. Waktu yang sedang berjalan disorot mint, yang sudah dicentang
+  berubah jadi bulatan mint bercentang.
+- **Hafalan** & **Ayat Hari Ini**: ayat tampil lebih besar tanpa kotak, dengan
+  bayangan halus agar tetap terbaca. Tombol **Hafal** kini berwarna mint.
+- **Ayat Hari Ini**: terjemahan menyesuaikan tinggi widget, jadi ayat
+  panjang tetap kebagian ruang.
+
 ## 1.19.1 (build 35) · 12 Desember 2026
 
 - **Widget layar utama** (Jam Hijriah, Qur’an, Ramadan, Semangat Sholat)

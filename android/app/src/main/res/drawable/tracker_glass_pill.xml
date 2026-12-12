@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Pil kaca gelap bertepi halus (tanggal di widget Ramadan). -->
+<!-- Tombol kedua widget transparan ("Tutup"): garis putih tipis di atas
+     gelap samar agar terbaca di wallpaper apa pun. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
     <corners android:radius="99dp" />
-    <solid android:color="#17FFFFFF" />
-    <stroke android:width="1dp" android:color="#14FFFFFF" />
+    <solid android:color="#33000915" />
+    <stroke android:width="1dp" android:color="#B3EDF5FF" />
 </shape>

@@ -82,13 +82,18 @@ class IbadahWidgetProvider : HomeWidgetProvider() {
         private const val PENDING_KEY = "ibadah"
         private const val MAX_ROWS = 7
 
+        /** Kolom, cincin, ikon waktu, dan nama tiap sholat wajib. */
         private val SHOLAT_IDS = listOf(
-            Triple(R.id.ib_sholat_0, R.id.ib_sholat_dot_0, R.id.ib_sholat_name_0),
-            Triple(R.id.ib_sholat_1, R.id.ib_sholat_dot_1, R.id.ib_sholat_name_1),
-            Triple(R.id.ib_sholat_2, R.id.ib_sholat_dot_2, R.id.ib_sholat_name_2),
-            Triple(R.id.ib_sholat_3, R.id.ib_sholat_dot_3, R.id.ib_sholat_name_3),
-            Triple(R.id.ib_sholat_4, R.id.ib_sholat_dot_4, R.id.ib_sholat_name_4),
+            intArrayOf(R.id.ib_sholat_0, R.id.ib_sholat_dot_0, R.id.ib_sholat_icon_0, R.id.ib_sholat_name_0),
+            intArrayOf(R.id.ib_sholat_1, R.id.ib_sholat_dot_1, R.id.ib_sholat_icon_1, R.id.ib_sholat_name_1),
+            intArrayOf(R.id.ib_sholat_2, R.id.ib_sholat_dot_2, R.id.ib_sholat_icon_2, R.id.ib_sholat_name_2),
+            intArrayOf(R.id.ib_sholat_3, R.id.ib_sholat_dot_3, R.id.ib_sholat_icon_3, R.id.ib_sholat_name_3),
+            intArrayOf(R.id.ib_sholat_4, R.id.ib_sholat_dot_4, R.id.ib_sholat_icon_4, R.id.ib_sholat_name_4),
         )
+        private val SHOLAT_ICON_KEYS = PRAYER_KEYS.filterNot { it == "sunrise" }
+
+        /** Tinggi kotak cincin lima waktu (dp) - lihat ibadah_widget_layout.xml. */
+        private const val DOT_BOX_DP = 26
         private val ROW_IDS = listOf(
             intArrayOf(R.id.ib_row_0, R.id.ib_row_name_0, R.id.ib_row_meta_0, R.id.ib_row_check_0),
             intArrayOf(R.id.ib_row_1, R.id.ib_row_name_1, R.id.ib_row_meta_1, R.id.ib_row_check_1),
@@ -344,32 +349,49 @@ class IbadahWidgetProvider : HomeWidgetProvider() {
             // pesan panjang turun ke baris kedua - daftar di bawahnya menyesuaikan
             val twoLines = textWidthDp(context, message) > widthDp - 24
 
-            // lima waktu: waktu yang sedang berjalan disorot. Bulatan mengisi
-            // lebar kolomnya (maks. 24dp) - dipersempit lewat padding agar
-            // tetap bulat & tak saling tumpuk di widget sempit.
+            // lima waktu: cincin dengan ikon waktu di tengahnya; yang sedang
+            // berjalan bercincin mint, yang selesai jadi bulatan mint bercentang.
+            // Cincin mengisi lebar kolomnya (maks. 26dp) - dipersempit lewat
+            // padding agar tetap bulat & tak saling tumpuk di widget sempit.
             val currentId = sholat.lastOrNull { it.at in 1..now }?.id
             val density = context.resources.displayMetrics.density
             val colDp = (widthDp - 24) / sholat.size.coerceIn(1, 5).toFloat()
-            val dotDp = (colDp - 3).coerceIn(12f, 24f)
+            val dotDp = (colDp - 3).coerceIn(12f, DOT_BOX_DP.toFloat())
             val padX = (((colDp - dotDp) / 2).coerceAtLeast(0f) * density).toInt()
-            val padY = (((24 - dotDp) / 2) * density).toInt()
-            SHOLAT_IDS.forEachIndexed { i, (col, dot, name) ->
+            val padY = (((DOT_BOX_DP - dotDp) / 2) * density).toInt()
+            val iconDp = dotDp * 0.52f
+            val iconPadX = (((colDp - iconDp) / 2).coerceAtLeast(0f) * density).toInt()
+            val iconPadY = (((DOT_BOX_DP - iconDp) / 2) * density).toInt()
+            SHOLAT_IDS.forEachIndexed { i, (col, dot, icon, name) ->
                 val e = sholat.getOrNull(i)
                 if (e == null) {
                     views.setViewVisibility(col, View.GONE)
                     return@forEachIndexed
                 }
+                val isNow = e.id == currentId && !e.done && !e.excused
                 views.setViewVisibility(col, View.VISIBLE)
                 views.setViewPadding(dot, padX, padY, padX, padY)
+                views.setViewPadding(icon, iconPadX, iconPadY, iconPadX, iconPadY)
                 views.setImageViewResource(
                     dot,
                     when {
                         e.excused -> R.drawable.tracker_dot_off
                         e.done -> R.drawable.tracker_dot_done
-                        e.id == currentId -> R.drawable.tracker_dot_now
+                        isNow -> R.drawable.tracker_dot_now
                         else -> R.drawable.tracker_dot_todo
                     },
                 )
+                val color = context.getColor(
+                    when {
+                        e.excused -> R.color.widget_muted
+                        e.done || isNow -> R.color.widget_mint
+                        else -> R.color.widget_soft
+                    },
+                )
+                views.setViewVisibility(icon, if (e.done && !e.excused) View.GONE else View.VISIBLE)
+                views.setImageViewResource(icon, widgetPrayerIcon(SHOLAT_ICON_KEYS.getOrNull(i)))
+                views.setInt(icon, "setColorFilter", color)
+                views.setTextColor(name, color)
                 val statusLabel = when (e.status) {
                     "onTime" -> ", awal waktu"
                     "late" -> ", terlambat"
@@ -397,9 +419,12 @@ class IbadahWidgetProvider : HomeWidgetProvider() {
                 }
             }
 
-            // ibadah lainnya: yang belum selesai di atas, sebanyak yang muat
-            val used = 119 + (if (!showMessage) 0 else if (twoLines) 25 else 14)
-            val capacity = ((heightDp - used) / 30).coerceIn(0, MAX_ROWS)
+            // ibadah lainnya: yang belum selesai di atas, sebanyak yang muat.
+            // Ruang tetap (dp): padding 18, kepala 16, bar 9, lima waktu 46,
+            // jarak baris pertama 4, "lainnya" 12; pesan 16 (dua baris 28);
+            // tiap baris 26 + jarak 2.
+            val used = 105 + (if (!showMessage) 0 else if (twoLines) 28 else 16)
+            val capacity = ((heightDp - used) / 28).coerceIn(0, MAX_ROWS)
             val ordered = items.sortedBy { if (it.done || it.excused) 1 else 0 }
             ROW_IDS.forEachIndexed { i, ids ->
                 val (row, name, meta, check) = ids.toList()
@@ -410,10 +435,10 @@ class IbadahWidgetProvider : HomeWidgetProvider() {
                 }
                 views.setViewVisibility(row, View.VISIBLE)
                 views.setTextViewText(name, e.name)
-                views.setTextColor(name, if (e.excused) 0x80F4F1EA.toInt() else 0xFFF4F1EA.toInt())
+                views.setTextColor(name, if (e.excused) context.getColor(R.color.widget_muted) else 0xFFFFFFFF.toInt())
                 // sempit: nama dua baris lebih kecil, hitungan x/y disembunyikan
                 views.setInt(name, "setMaxLines", if (narrow) 2 else 1)
-                views.setTextViewTextSize(name, TypedValue.COMPLEX_UNIT_SP, if (narrow) 9.5f else 11f)
+                views.setTextViewTextSize(name, TypedValue.COMPLEX_UNIT_SP, if (narrow) 10f else 11.5f)
                 if (narrow) {
                     views.setViewVisibility(meta, View.GONE)
                     views.setViewVisibility(check, View.VISIBLE)
@@ -454,11 +479,11 @@ class IbadahWidgetProvider : HomeWidgetProvider() {
 
         private fun pick(variants: List<String>, seed: Int) = variants[Math.floorMod(seed, variants.size)]
 
-        /** Lebar [text] (dp) pada ukuran 9sp - ukuran baris pesan. */
+        /** Lebar [text] (dp) pada ukuran 9.5sp - ukuran baris pesan. */
         private fun textWidthDp(context: Context, text: String): Float {
             val metrics = context.resources.displayMetrics
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 9f, metrics)
+                textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 9.5f, metrics)
             }
             return paint.measureText(text) / metrics.density
         }

@@ -1,15 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Widget Ibadah Harian (2x3, diregangkan sampai 2x4): kemajuan hari ini,
-     lima waktu yang bisa dicentang langsung, lalu ibadah lainnya. Baris
+<!-- Widget Ibadah Harian (2x3, diregangkan sampai 2x4), tema transparan:
+     kemajuan hari ini, lima waktu yang bisa dicentang langsung (ikon waktu di
+     dalam cincin, centang mint bila selesai), lalu ibadah lainnya. Baris
      ib_row_0..6 diisi/disembunyikan IbadahWidgetProvider.kt sesuai tinggi
-     widget. Teks bawaan di sini sekaligus menjadi pratinjau (previewLayout)
-     di pemilih widget Android 12+. -->
+     widget. Teks bawaan di sini menjadi tampilan awal sebelum data tiba. -->
 <FrameLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/ib_root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/tracker_widget_bg">
+    android:layout_height="match_parent">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -17,8 +16,8 @@
         android:orientation="vertical"
         android:paddingStart="12dp"
         android:paddingEnd="12dp"
-        android:paddingTop="12dp"
-        android:paddingBottom="10dp">
+        android:paddingTop="9dp"
+        android:paddingBottom="9dp">
 
         <!-- kepala: tanggal/Ramadan + x/y -->
         <LinearLayout
@@ -31,66 +30,61 @@
                 android:layout_width="12dp"
                 android:layout_height="12dp"
                 android:src="@drawable/widget_ic_crescent"
-                android:tint="#F2D38A"
+                android:tint="@color/widget_mint"
                 android:importantForAccessibility="no" />
 
             <TextView
                 android:id="@+id/ib_kicker"
+                style="@style/TransparentWidgetLabel"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:layout_marginStart="5dp"
                 android:text="IBADAH HARIAN"
-                android:textSize="8sp"
-                android:textStyle="bold"
-                android:letterSpacing="0.06"
-                android:maxLines="1"
-                android:ellipsize="end"
-                android:includeFontPadding="false"
-                android:textColor="#F2D38A" />
+                android:textSize="8.5sp"
+                android:letterSpacing="0.06" />
 
             <TextView
                 android:id="@+id/ib_count"
+                style="@style/TransparentWidgetNumber"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="3/12"
-                android:textSize="11sp"
-                android:textStyle="bold"
-                android:fontFeatureSettings="tnum"
-                android:includeFontPadding="false"
-                android:textColor="#F4F1EA" />
+                android:layout_marginStart="6dp"
+                android:text="2/12"
+                android:textSize="14sp"
+                android:textColor="@color/widget_mint" />
         </LinearLayout>
 
         <ProgressBar
             android:id="@+id/ib_progress"
             style="@android:style/Widget.ProgressBar.Horizontal"
             android:layout_width="match_parent"
-            android:layout_height="5dp"
-            android:layout_marginTop="7dp"
+            android:layout_height="3dp"
+            android:layout_marginTop="6dp"
             android:max="1000"
-            android:progress="250"
-            android:progressDrawable="@drawable/tracker_bar" />
+            android:progress="170"
+            android:progressDrawable="@drawable/widget_progress_bar" />
 
         <TextView
             android:id="@+id/ib_streak"
+            style="@style/TransparentWidgetText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="5dp"
             android:text="Lengkapi lima waktu hari ini"
-            android:textSize="9sp"
+            android:textSize="9.5sp"
             android:maxLines="2"
             android:lineSpacingExtra="1dp"
-            android:ellipsize="end"
-            android:includeFontPadding="false"
-            android:textColor="#B9D3CB" />
+            android:textColor="@color/widget_soft" />
 
-        <!-- lima waktu (bulatan selebar kolom, diperkecil lewat padding oleh
-             IbadahWidgetProvider agar tetap bulat di widget sempit) -->
+        <!-- lima waktu: cincin selebar kolom (maks. 26dp, diperkecil lewat
+             padding oleh IbadahWidgetProvider agar tetap bulat di widget
+             sempit) dengan ikon waktu di tengahnya -->
         <LinearLayout
             android:id="@+id/ib_sholat_row"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="9dp"
+            android:layout_marginTop="8dp"
             android:orientation="horizontal">
 
             <LinearLayout
@@ -101,25 +95,42 @@
                 android:orientation="vertical"
                 android:gravity="center_horizontal">
 
-                <ImageView
-                    android:id="@+id/ib_sholat_dot_0"
+                <FrameLayout
                     android:layout_width="match_parent"
-                    android:layout_height="24dp"
-                    android:scaleType="fitXY"
-                    android:src="@drawable/tracker_dot_todo"
-                    android:contentDescription="Subuh" />
+                    android:layout_height="26dp">
+
+                    <ImageView
+                        android:id="@+id/ib_sholat_dot_0"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:paddingStart="5dp"
+                        android:paddingEnd="5dp"
+                        android:scaleType="fitXY"
+                        android:src="@drawable/tracker_dot_done"
+                        android:contentDescription="Subuh" />
+
+                    <ImageView
+                        android:id="@+id/ib_sholat_icon_0"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:padding="7dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/widget_ic_dawn"
+                        android:tint="@color/widget_mint"
+                        android:visibility="gone"
+                        android:importantForAccessibility="no" />
+                </FrameLayout>
 
                 <TextView
                     android:id="@+id/ib_sholat_name_0"
+                    style="@style/TransparentWidgetText"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="3dp"
                     android:text="Subuh"
                     android:textSize="7sp"
                     android:letterSpacing="-0.02"
-                    android:maxLines="1"
-                    android:includeFontPadding="false"
-                    android:textColor="#B9D3CB" />
+                    android:textColor="@color/widget_mint" />
             </LinearLayout>
 
             <LinearLayout
@@ -130,25 +141,42 @@
                 android:orientation="vertical"
                 android:gravity="center_horizontal">
 
-                <ImageView
-                    android:id="@+id/ib_sholat_dot_1"
+                <FrameLayout
                     android:layout_width="match_parent"
-                    android:layout_height="24dp"
-                    android:scaleType="fitXY"
-                    android:src="@drawable/tracker_dot_todo"
-                    android:contentDescription="Dzuhur" />
+                    android:layout_height="26dp">
+
+                    <ImageView
+                        android:id="@+id/ib_sholat_dot_1"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:paddingStart="5dp"
+                        android:paddingEnd="5dp"
+                        android:scaleType="fitXY"
+                        android:src="@drawable/tracker_dot_done"
+                        android:contentDescription="Dzuhur" />
+
+                    <ImageView
+                        android:id="@+id/ib_sholat_icon_1"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:padding="7dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/widget_ic_sun"
+                        android:tint="@color/widget_mint"
+                        android:visibility="gone"
+                        android:importantForAccessibility="no" />
+                </FrameLayout>
 
                 <TextView
                     android:id="@+id/ib_sholat_name_1"
+                    style="@style/TransparentWidgetText"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="3dp"
                     android:text="Dzuhur"
                     android:textSize="7sp"
                     android:letterSpacing="-0.02"
-                    android:maxLines="1"
-                    android:includeFontPadding="false"
-                    android:textColor="#B9D3CB" />
+                    android:textColor="@color/widget_mint" />
             </LinearLayout>
 
             <LinearLayout
@@ -159,25 +187,42 @@
                 android:orientation="vertical"
                 android:gravity="center_horizontal">
 
-                <ImageView
-                    android:id="@+id/ib_sholat_dot_2"
+                <FrameLayout
                     android:layout_width="match_parent"
-                    android:layout_height="24dp"
-                    android:scaleType="fitXY"
-                    android:src="@drawable/tracker_dot_todo"
-                    android:contentDescription="Ashar" />
+                    android:layout_height="26dp">
+
+                    <ImageView
+                        android:id="@+id/ib_sholat_dot_2"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:paddingStart="5dp"
+                        android:paddingEnd="5dp"
+                        android:scaleType="fitXY"
+                        android:src="@drawable/tracker_dot_now"
+                        android:contentDescription="Ashar" />
+
+                    <ImageView
+                        android:id="@+id/ib_sholat_icon_2"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:padding="7dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/widget_ic_afternoon"
+                        android:tint="@color/widget_mint"
+                        android:visibility="visible"
+                        android:importantForAccessibility="no" />
+                </FrameLayout>
 
                 <TextView
                     android:id="@+id/ib_sholat_name_2"
+                    style="@style/TransparentWidgetText"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="3dp"
                     android:text="Ashar"
                     android:textSize="7sp"
                     android:letterSpacing="-0.02"
-                    android:maxLines="1"
-                    android:includeFontPadding="false"
-                    android:textColor="#B9D3CB" />
+                    android:textColor="@color/widget_mint" />
             </LinearLayout>
 
             <LinearLayout
@@ -188,25 +233,42 @@
                 android:orientation="vertical"
                 android:gravity="center_horizontal">
 
-                <ImageView
-                    android:id="@+id/ib_sholat_dot_3"
+                <FrameLayout
                     android:layout_width="match_parent"
-                    android:layout_height="24dp"
-                    android:scaleType="fitXY"
-                    android:src="@drawable/tracker_dot_todo"
-                    android:contentDescription="Maghrib" />
+                    android:layout_height="26dp">
+
+                    <ImageView
+                        android:id="@+id/ib_sholat_dot_3"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:paddingStart="5dp"
+                        android:paddingEnd="5dp"
+                        android:scaleType="fitXY"
+                        android:src="@drawable/tracker_dot_todo"
+                        android:contentDescription="Maghrib" />
+
+                    <ImageView
+                        android:id="@+id/ib_sholat_icon_3"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:padding="7dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/widget_ic_sunset"
+                        android:tint="@color/widget_soft"
+                        android:visibility="visible"
+                        android:importantForAccessibility="no" />
+                </FrameLayout>
 
                 <TextView
                     android:id="@+id/ib_sholat_name_3"
+                    style="@style/TransparentWidgetText"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="3dp"
                     android:text="Maghrib"
                     android:textSize="7sp"
                     android:letterSpacing="-0.02"
-                    android:maxLines="1"
-                    android:includeFontPadding="false"
-                    android:textColor="#B9D3CB" />
+                    android:textColor="@color/widget_soft" />
             </LinearLayout>
 
             <LinearLayout
@@ -217,69 +279,87 @@
                 android:orientation="vertical"
                 android:gravity="center_horizontal">
 
-                <ImageView
-                    android:id="@+id/ib_sholat_dot_4"
+                <FrameLayout
                     android:layout_width="match_parent"
-                    android:layout_height="24dp"
-                    android:scaleType="fitXY"
-                    android:src="@drawable/tracker_dot_todo"
-                    android:contentDescription="Isya" />
+                    android:layout_height="26dp">
+
+                    <ImageView
+                        android:id="@+id/ib_sholat_dot_4"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:paddingStart="5dp"
+                        android:paddingEnd="5dp"
+                        android:scaleType="fitXY"
+                        android:src="@drawable/tracker_dot_todo"
+                        android:contentDescription="Isya" />
+
+                    <ImageView
+                        android:id="@+id/ib_sholat_icon_4"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:padding="7dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/widget_ic_crescent"
+                        android:tint="@color/widget_soft"
+                        android:visibility="visible"
+                        android:importantForAccessibility="no" />
+                </FrameLayout>
 
                 <TextView
                     android:id="@+id/ib_sholat_name_4"
+                    style="@style/TransparentWidgetText"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="3dp"
                     android:text="Isya"
                     android:textSize="7sp"
                     android:letterSpacing="-0.02"
-                    android:maxLines="1"
-                    android:includeFontPadding="false"
-                    android:textColor="#B9D3CB" />
+                    android:textColor="@color/widget_soft" />
             </LinearLayout>
+
         </LinearLayout>
+
+        <!-- ibadah lainnya -->
 
         <LinearLayout
             android:id="@+id/ib_row_0"
             android:layout_width="match_parent"
             android:layout_height="26dp"
-            android:layout_marginTop="4dp"
-            android:paddingStart="9dp"
-            android:paddingEnd="4dp"
+            android:layout_marginTop="6dp"
+            android:paddingStart="2dp"
+            android:paddingEnd="1dp"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:background="@drawable/tracker_row_bg"
             android:visibility="visible">
 
             <TextView
                 android:id="@+id/ib_row_name_0"
+                style="@style/TransparentWidgetText"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Tilawah Al-Qur'an"
-                android:textSize="11sp"
-                android:maxLines="1"
-                android:ellipsize="end"
-                android:includeFontPadding="false"
-                android:textColor="#F4F1EA" />
+                android:text="Sunnah rawatib"
+                android:textSize="11.5sp"
+                android:fontFamily="sans-serif-medium" />
 
             <TextView
                 android:id="@+id/ib_row_meta_0"
+                style="@style/TransparentWidgetNumber"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="4dp"
-                android:textSize="9.5sp"
-                android:textStyle="bold"
-                android:fontFeatureSettings="tnum"
-                android:includeFontPadding="false"
-                android:textColor="#F2D38A"
-                android:visibility="gone" />
+                android:layout_marginStart="4dp"
+                android:layout_marginEnd="6dp"
+                android:text="2/5"
+                android:textSize="10.5sp"
+                android:textColor="@color/widget_mint"
+                android:visibility="visible" />
 
             <ImageView
                 android:id="@+id/ib_row_check_0"
                 android:layout_width="18dp"
                 android:layout_height="18dp"
                 android:src="@drawable/tracker_dot_todo"
+                android:visibility="gone"
                 android:importantForAccessibility="no" />
         </LinearLayout>
 
@@ -287,36 +367,33 @@
             android:id="@+id/ib_row_1"
             android:layout_width="match_parent"
             android:layout_height="26dp"
-            android:layout_marginTop="4dp"
-            android:paddingStart="9dp"
-            android:paddingEnd="4dp"
+            android:layout_marginTop="2dp"
+            android:paddingStart="2dp"
+            android:paddingEnd="1dp"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:background="@drawable/tracker_row_bg"
             android:visibility="visible">
 
             <TextView
                 android:id="@+id/ib_row_name_1"
+                style="@style/TransparentWidgetText"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Sholat Dhuha"
-                android:textSize="11sp"
-                android:maxLines="1"
-                android:ellipsize="end"
-                android:includeFontPadding="false"
-                android:textColor="#F4F1EA" />
+                android:text="Tahajud"
+                android:textSize="11.5sp"
+                android:fontFamily="sans-serif-medium" />
 
             <TextView
                 android:id="@+id/ib_row_meta_1"
+                style="@style/TransparentWidgetNumber"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="4dp"
-                android:textSize="9.5sp"
-                android:textStyle="bold"
-                android:fontFeatureSettings="tnum"
-                android:includeFontPadding="false"
-                android:textColor="#F2D38A"
+                android:layout_marginStart="4dp"
+                android:layout_marginEnd="6dp"
+                android:text=""
+                android:textSize="10.5sp"
+                android:textColor="@color/widget_mint"
                 android:visibility="gone" />
 
             <ImageView
@@ -324,6 +401,7 @@
                 android:layout_width="18dp"
                 android:layout_height="18dp"
                 android:src="@drawable/tracker_dot_todo"
+                android:visibility="visible"
                 android:importantForAccessibility="no" />
         </LinearLayout>
 
@@ -331,36 +409,33 @@
             android:id="@+id/ib_row_2"
             android:layout_width="match_parent"
             android:layout_height="26dp"
-            android:layout_marginTop="4dp"
-            android:paddingStart="9dp"
-            android:paddingEnd="4dp"
+            android:layout_marginTop="2dp"
+            android:paddingStart="2dp"
+            android:paddingEnd="1dp"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:background="@drawable/tracker_row_bg"
             android:visibility="visible">
 
             <TextView
                 android:id="@+id/ib_row_name_2"
+                style="@style/TransparentWidgetText"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Sedekah"
-                android:textSize="11sp"
-                android:maxLines="1"
-                android:ellipsize="end"
-                android:includeFontPadding="false"
-                android:textColor="#F4F1EA" />
+                android:text="Witir"
+                android:textSize="11.5sp"
+                android:fontFamily="sans-serif-medium" />
 
             <TextView
                 android:id="@+id/ib_row_meta_2"
+                style="@style/TransparentWidgetNumber"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="4dp"
-                android:textSize="9.5sp"
-                android:textStyle="bold"
-                android:fontFeatureSettings="tnum"
-                android:includeFontPadding="false"
-                android:textColor="#F2D38A"
+                android:layout_marginStart="4dp"
+                android:layout_marginEnd="6dp"
+                android:text=""
+                android:textSize="10.5sp"
+                android:textColor="@color/widget_mint"
                 android:visibility="gone" />
 
             <ImageView
@@ -368,6 +443,7 @@
                 android:layout_width="18dp"
                 android:layout_height="18dp"
                 android:src="@drawable/tracker_dot_todo"
+                android:visibility="visible"
                 android:importantForAccessibility="no" />
         </LinearLayout>
 
@@ -375,36 +451,33 @@
             android:id="@+id/ib_row_3"
             android:layout_width="match_parent"
             android:layout_height="26dp"
-            android:layout_marginTop="4dp"
-            android:paddingStart="9dp"
-            android:paddingEnd="4dp"
+            android:layout_marginTop="2dp"
+            android:paddingStart="2dp"
+            android:paddingEnd="1dp"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:background="@drawable/tracker_row_bg"
-            android:visibility="gone">
+            android:visibility="visible">
 
             <TextView
                 android:id="@+id/ib_row_name_3"
+                style="@style/TransparentWidgetText"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text=""
-                android:textSize="11sp"
-                android:maxLines="1"
-                android:ellipsize="end"
-                android:includeFontPadding="false"
-                android:textColor="#F4F1EA" />
+                android:text="Dzikir petang"
+                android:textSize="11.5sp"
+                android:fontFamily="sans-serif-medium" />
 
             <TextView
                 android:id="@+id/ib_row_meta_3"
+                style="@style/TransparentWidgetNumber"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="4dp"
-                android:textSize="9.5sp"
-                android:textStyle="bold"
-                android:fontFeatureSettings="tnum"
-                android:includeFontPadding="false"
-                android:textColor="#F2D38A"
+                android:layout_marginStart="4dp"
+                android:layout_marginEnd="6dp"
+                android:text=""
+                android:textSize="10.5sp"
+                android:textColor="@color/widget_mint"
                 android:visibility="gone" />
 
             <ImageView
@@ -412,6 +485,7 @@
                 android:layout_width="18dp"
                 android:layout_height="18dp"
                 android:src="@drawable/tracker_dot_todo"
+                android:visibility="visible"
                 android:importantForAccessibility="no" />
         </LinearLayout>
 
@@ -419,36 +493,33 @@
             android:id="@+id/ib_row_4"
             android:layout_width="match_parent"
             android:layout_height="26dp"
-            android:layout_marginTop="4dp"
-            android:paddingStart="9dp"
-            android:paddingEnd="4dp"
+            android:layout_marginTop="2dp"
+            android:paddingStart="2dp"
+            android:paddingEnd="1dp"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:background="@drawable/tracker_row_bg"
             android:visibility="gone">
 
             <TextView
                 android:id="@+id/ib_row_name_4"
+                style="@style/TransparentWidgetText"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text=""
-                android:textSize="11sp"
-                android:maxLines="1"
-                android:ellipsize="end"
-                android:includeFontPadding="false"
-                android:textColor="#F4F1EA" />
+                android:textSize="11.5sp"
+                android:fontFamily="sans-serif-medium" />
 
             <TextView
                 android:id="@+id/ib_row_meta_4"
+                style="@style/TransparentWidgetNumber"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="4dp"
-                android:textSize="9.5sp"
-                android:textStyle="bold"
-                android:fontFeatureSettings="tnum"
-                android:includeFontPadding="false"
-                android:textColor="#F2D38A"
+                android:layout_marginStart="4dp"
+                android:layout_marginEnd="6dp"
+                android:text=""
+                android:textSize="10.5sp"
+                android:textColor="@color/widget_mint"
                 android:visibility="gone" />
 
             <ImageView
@@ -456,6 +527,7 @@
                 android:layout_width="18dp"
                 android:layout_height="18dp"
                 android:src="@drawable/tracker_dot_todo"
+                android:visibility="visible"
                 android:importantForAccessibility="no" />
         </LinearLayout>
 
@@ -463,36 +535,33 @@
             android:id="@+id/ib_row_5"
             android:layout_width="match_parent"
             android:layout_height="26dp"
-            android:layout_marginTop="4dp"
-            android:paddingStart="9dp"
-            android:paddingEnd="4dp"
+            android:layout_marginTop="2dp"
+            android:paddingStart="2dp"
+            android:paddingEnd="1dp"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:background="@drawable/tracker_row_bg"
             android:visibility="gone">
 
             <TextView
                 android:id="@+id/ib_row_name_5"
+                style="@style/TransparentWidgetText"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text=""
-                android:textSize="11sp"
-                android:maxLines="1"
-                android:ellipsize="end"
-                android:includeFontPadding="false"
-                android:textColor="#F4F1EA" />
+                android:textSize="11.5sp"
+                android:fontFamily="sans-serif-medium" />
 
             <TextView
                 android:id="@+id/ib_row_meta_5"
+                style="@style/TransparentWidgetNumber"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="4dp"
-                android:textSize="9.5sp"
-                android:textStyle="bold"
-                android:fontFeatureSettings="tnum"
-                android:includeFontPadding="false"
-                android:textColor="#F2D38A"
+                android:layout_marginStart="4dp"
+                android:layout_marginEnd="6dp"
+                android:text=""
+                android:textSize="10.5sp"
+                android:textColor="@color/widget_mint"
                 android:visibility="gone" />
 
             <ImageView
@@ -500,6 +569,7 @@
                 android:layout_width="18dp"
                 android:layout_height="18dp"
                 android:src="@drawable/tracker_dot_todo"
+                android:visibility="visible"
                 android:importantForAccessibility="no" />
         </LinearLayout>
 
@@ -507,36 +577,33 @@
             android:id="@+id/ib_row_6"
             android:layout_width="match_parent"
             android:layout_height="26dp"
-            android:layout_marginTop="4dp"
-            android:paddingStart="9dp"
-            android:paddingEnd="4dp"
+            android:layout_marginTop="2dp"
+            android:paddingStart="2dp"
+            android:paddingEnd="1dp"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:background="@drawable/tracker_row_bg"
             android:visibility="gone">
 
             <TextView
                 android:id="@+id/ib_row_name_6"
+                style="@style/TransparentWidgetText"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text=""
-                android:textSize="11sp"
-                android:maxLines="1"
-                android:ellipsize="end"
-                android:includeFontPadding="false"
-                android:textColor="#F4F1EA" />
+                android:textSize="11.5sp"
+                android:fontFamily="sans-serif-medium" />
 
             <TextView
                 android:id="@+id/ib_row_meta_6"
+                style="@style/TransparentWidgetNumber"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="4dp"
-                android:textSize="9.5sp"
-                android:textStyle="bold"
-                android:fontFeatureSettings="tnum"
-                android:includeFontPadding="false"
-                android:textColor="#F2D38A"
+                android:layout_marginStart="4dp"
+                android:layout_marginEnd="6dp"
+                android:text=""
+                android:textSize="10.5sp"
+                android:textColor="@color/widget_mint"
                 android:visibility="gone" />
 
             <ImageView
@@ -544,6 +611,7 @@
                 android:layout_width="18dp"
                 android:layout_height="18dp"
                 android:src="@drawable/tracker_dot_todo"
+                android:visibility="visible"
                 android:importantForAccessibility="no" />
         </LinearLayout>
 
@@ -555,14 +623,13 @@
 
         <TextView
             android:id="@+id/ib_more"
+            style="@style/TransparentWidgetText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="end"
             android:text="Buka checklist ›"
-            android:textSize="9sp"
+            android:textSize="10sp"
             android:textStyle="bold"
-            android:maxLines="1"
-            android:includeFontPadding="false"
-            android:textColor="#F2D38A" />
+            android:textColor="@color/widget_mint" />
     </LinearLayout>
 </FrameLayout>
