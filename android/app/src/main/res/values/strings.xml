@@ -3,7 +3,7 @@
     <string name="widget_title">JADWAL SHOLAT</string>
     <string name="widget_default_location">Atur lokasi…</string>
     <string name="widget_default_label">MENUNGGU JADWAL</string>
-    <string name="widget_description">Kartu jadwal sholat lengkap: langit hidup, jam berjalan, dan hitung mundur menuju sholat berikutnya.</string>
+    <string name="widget_description">Jadwal sholat lengkap: jam berjalan, garis hari, dan hitung mundur menuju sholat berikutnya.</string>
     <string name="hijri_clock_title">Jam Hijriah</string>
     <string name="hijri_clock_description">Jam, tanggal Masehi dan Hijriah, ayat harian, dan hitung mundur sholat berikutnya.</string>
     <string name="hijri_clock_no_date">Tanggal Hijriah belum tersedia</string>

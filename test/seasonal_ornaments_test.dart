@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:rindu_ramadan/models/prayer_models.dart';
 import 'package:rindu_ramadan/services/hijri_calendar.dart';
-import 'package:rindu_ramadan/widgets/prayer_widget_sky_frame.dart';
+import 'package:rindu_ramadan/widgets/prayer_widget_ornament_frame.dart';
 import 'package:rindu_ramadan/widgets/sky/seasonal_ornaments.dart';
 
 void main() {

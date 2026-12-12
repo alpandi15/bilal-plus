@@ -17,18 +17,13 @@ val PRAYER_LABELS = mapOf(
     "isha" to "Isya",
 )
 
-/** Fase hari + gaya kartunya. Padanan `DayPhase` & `phaseStyle` di Flutter. */
-enum class DayPhase(
-    val atlasName: String,
-    val bg: IntArray,
-    val accent: Int,
-    val night: Boolean,
-) {
-    DAWN("dawn", intArrayOf(0xFFFFF5EB.toInt(), 0xFFFFE8CF.toInt(), 0xFFFFDCBB.toInt()), 0xFFB45309.toInt(), false),
-    MORNING("morning", intArrayOf(0xFFFFFDF7.toInt(), 0xFFFFF4E0.toInt(), 0xFFFFEACB.toInt()), 0xFFB45309.toInt(), false),
-    NOON("noon", intArrayOf(0xFFF6FCFF.toInt(), 0xFFE9F5FF.toInt(), 0xFFDCECFB.toInt()), 0xFF0369A1.toInt(), false),
-    DUSK("dusk", intArrayOf(0xFFFFF1E6.toInt(), 0xFFFFDEC6.toInt(), 0xFFFFCAA8.toInt()), 0xFFC2410C.toInt(), false),
-    NIGHT("night", intArrayOf(0xFF16233D.toInt(), 0xFF1D2B4A.toInt(), 0xFF25325A.toInt()), 0xFFC7D2FE.toInt(), true),
+/** Fase hari. Padanan `DayPhase` di Flutter; widget kini hanya butuh siang/malam. */
+enum class DayPhase(val night: Boolean) {
+    DAWN(false),
+    MORNING(false),
+    NOON(false),
+    DUSK(false),
+    NIGHT(true),
 }
 
 class DaySchedule(
@@ -124,9 +119,6 @@ class WidgetState(val data: WidgetData, val now: Long) {
     /** Pengingat "segera ke masjid": Jumat sampai waktunya habis (masuk Ashar). */
     val jumatReminder: Boolean = jumat && now < today.times["asr"]!!
 
-    val hour: Int = cal.get(Calendar.HOUR_OF_DAY)
-    val quiet: Boolean = hour >= 22 || hour < 4
-
     val next: NextPrayer = run {
         for (k in PRAYER_KEYS) {
             val t = today.times[k]!!
@@ -150,13 +142,6 @@ class WidgetState(val data: WidgetData, val now: Long) {
     }
 
     val isDaytime: Boolean = now >= today.times["sunrise"]!! && now <= today.times["maghrib"]!!
-
-    /** Posisi matahari 0..1 di sepanjang busur (terbit -> terbenam). */
-    val sunProgress: Double = run {
-        val rise = today.times["sunrise"]!!
-        val set = today.times["maghrib"]!!
-        if (set <= rise || !isDaytime) 0.0 else (now - rise).toDouble() / (set - rise)
-    }
 
     /** Hari hijriah berganti saat Maghrib - sama dengan kartu di aplikasi. */
     val hijriLabel: String = if (now < today.times["maghrib"]!!) today.hijri else today.hijriAfterMaghrib

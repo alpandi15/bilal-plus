@@ -43,7 +43,7 @@ const homeWidgets = [
     'PrayerWidgetProvider',
     'Jadwal Sholat',
     '4x2',
-    'Jam berjalan, hitung mundur waktu sholat berikutnya, langit sesuai waktu.',
+    'Jam berjalan, hitung mundur waktu sholat berikutnya, dan garis hari.',
   ),
   HomeWidgetInfo(
     'IbadahWidgetProvider',

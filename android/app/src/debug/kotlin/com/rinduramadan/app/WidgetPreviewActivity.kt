@@ -45,11 +45,8 @@ class WidgetPreviewActivity : Activity() {
             else -> PrayerWidgetProvider.buildPreview(this, prefs, options, now)
         }
 
-        val backdrop = when (widget) {
-            "jam-hijriah", "quran", "ramadan", "semangat", "ibadah", "hafalan", "ayat" -> Color.BLACK
-            else -> Color.parseColor("#FFFAF3")
-        }
-        val host = FrameLayout(this).apply { setBackgroundColor(backdrop) }
+        // semua widget transparan: latar gelap mirip wallpaper
+        val host = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         val card = FrameLayout(this)
         host.addView(
             card,

@@ -11,8 +11,9 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.os.Bundle
-import android.util.TypedValue
 import android.os.SystemClock
+import android.util.TypedValue
+import android.view.View
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
 import es.antonborri.home_widget.HomeWidgetPlugin
@@ -20,35 +21,46 @@ import es.antonborri.home_widget.HomeWidgetProvider
 import kotlin.math.min
 
 /**
- * Widget layar utama: kartu jadwal sholat yang sama dengan di dalam aplikasi
- * (`PrayerTimesCard`), disusun ulang dengan View native karena widget rumah
- * Android tidak bisa menjalankan Flutter.
+ * Widget layar utama Jadwal Sholat, tema transparan seperti widget lainnya:
+ * tanpa kartu, teks putih berbayangan dengan aksen mint. Disusun dengan View
+ * native karena widget rumah Android tidak bisa menjalankan Flutter.
  *
  * Bagian-bagiannya:
- * - Latar langit: frame PNG hasil render Flutter (per fase hari, beberapa
- *   pose animasi) disusun [SkyRenderer.sky] lalu disilangkan `ViewFlipper`
- *   - awan bergerak, bintang berkelip, tanpa proses apa pun berjalan.
- * - Busur matahari: [SkyRenderer.sunArc], posisi matahari dihitung dari
- *   jadwal terbit/terbenam saat widget di-refresh.
+ * - Garis hari: [PrayerWidgetArt.timeline] tepat di atas enam waktu sholat,
+ *   titik "sekarang" digeser tiap widget di-refresh.
+ * - Ornamen Ramadan/Idulfitri (hanya di musimnya): frame PNG transparan hasil
+ *   render Flutter, disilangkan `ViewFlipper`.
  * - Jam: `TextClock` (zona waktu lokasi) - berdetik sendiri tiap detik.
  * - Hitung mundur: `Chronometer` mode hitung-mundur - jalan sendiri.
- * - Enam sel sholat + sorotan "berikutnya"/"sedang berlangsung".
+ * - Enam waktu sholat (ikon, nama, jam) + sorotan "berikutnya"/"sedang berlangsung".
  *
  * Datanya (jadwal 7 hari + lokasi) ditulis Flutter lewat
  * `home_widget_service_io.dart`. Refresh dijadwalkan sendiri lewat
- * AlarmManager: di tiap waktu sholat (fase & sorotan berganti), tiap ~10
- * menit di siang hari (matahari bergeser), dan tengah malam (tanggal).
+ * AlarmManager: di tiap waktu sholat (sorotan berganti), tiap ~10
+ * menit di siang hari (titik garis hari bergeser), dan tengah malam (tanggal).
  */
+/** Jumlah frame ornamen musiman (sama dengan `atlasFrames` di Flutter). */
 private const val ATLAS_FRAMES = 6
-private const val FRAME_STEP_MS = 1400.0
-private const val ATLAS_CLOCK_BASE_MS = 20000.0
 
-private const val CARD_RADIUS_DP = 24f
+/** Di bawah lebar ini (dp) judul, detik & zona waktu disembunyikan. */
+private const val NARROW_DP = 250
 
-/** Margin lapisan busur (arc_layer di prayer_widget_layout.xml), dp. */
-private const val ARC_MARGIN_TOP_DP = 30
-private const val ARC_MARGIN_BOTTOM_DP = 46
-private const val ARC_MARGIN_SIDE_DP = 6
+/**
+ * Tinggi minimal (dp) tiap bagian. Isi lengkap butuh ±157dp; widget yang
+ * lebih pendek melepas ikon waktu dulu, lalu garis hari, lalu tanggal Masehi
+ * (tanggal hijriah selalu tampil).
+ */
+private const val ICONS_MIN_DP = 157
+private const val TIMELINE_MIN_DP = 141
+private const val DATE_MIN_DP = 129
+
+/** Tinggi garis hari & jarak antarkolom sholat (prayer_widget_layout.xml), dp. */
+private const val TIMELINE_DP = 12
+private const val CELL_GAP_DP = 3f
+
+/** Bawah tanggal hijriah & tinggi deretan waktu sholat (dp) - celah kembang api. */
+private const val FIREWORKS_TOP_DP = 92f
+private const val CELLS_HEIGHT_DP = 52f
 
 private const val DAY_REFRESH_MS = 10L * 60 * 1000
 private const val NIGHT_REFRESH_MS = 30L * 60 * 1000
@@ -106,41 +118,9 @@ class PrayerWidgetProvider : HomeWidgetProvider() {
             val density = context.resources.displayMetrics.density
             val widthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 } ?: 320
             val heightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: 150
-            val arcWidthDp = (widthDp - 2 * ARC_MARGIN_SIDE_DP).coerceAtLeast(60)
-            val arcHeightDp = (heightDp - ARC_MARGIN_TOP_DP - ARC_MARGIN_BOTTOM_DP).coerceAtLeast(30)
 
-            val phase = state?.phase ?: DayPhase.MORNING
-            val night = phase.night
-            val quiet = state?.quiet ?: false
-            val variant = if (phase == DayPhase.NIGHT && quiet) "nightquiet" else phase.atlasName
+            val night = state?.phase?.night ?: false
             val season = state?.season?.takeIf { it != "normal" }
-
-            // -------- anggaran memori bitmap RemoteViews (~6 byte/piksel layar) --------
-            val dm = context.resources.displayMetrics
-            val budget = 6L * dm.widthPixels * dm.heightPixels * 35 / 100
-            var scale = density
-            var frames = ATLAS_FRAMES
-            fun bytesPerFrame(s: Float): Long {
-                val sw = (widthDp * s).toLong(); val sh = (heightDp * s).toLong()
-                val aw = (arcWidthDp * s).toLong(); val ah = (arcHeightDp * s).toLong()
-                return 4L * (sw * sh + aw * ah)
-            }
-            // tiap child flipper di-parcel terpisah walau bitmapnya sama:
-            // urutan bolak-balik = 2*frames-2 child, plus 1 gambar dasar
-            fun totalBytes(n: Int, s: Float) = (2L * n - 2 + 1) * bytesPerFrame(s)
-            while (totalBytes(frames, scale) > budget && scale > 1f) scale = (scale * 0.85f).coerceAtLeast(1f)
-            while (totalBytes(frames, scale) > budget && frames > 2) frames--
-
-            val skyW = (widthDp * scale).toInt().coerceAtLeast(1)
-            val skyH = (heightDp * scale).toInt().coerceAtLeast(1)
-            val arcW = (arcWidthDp * scale).toInt().coerceAtLeast(1)
-            val arcH = (arcHeightDp * scale).toInt().coerceAtLeast(1)
-            val showSun = state?.isDaytime == true
-
-            // -------- ornamen Ramadan / Idulfitri --------
-            val ornaments = if (season == null) emptyList() else ornamentRects(
-                context, season, night, state.fireworks, state.data.location, widthDp, heightDp, scale,
-            )
 
             val views = RemoteViews(context.packageName, R.layout.prayer_widget_layout)
             views.setOnClickPendingIntent(
@@ -148,53 +128,84 @@ class PrayerWidgetProvider : HomeWidgetProvider() {
                 HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java),
             )
 
-            // -------- frame langit & busur --------
-            // Urutan bolak-balik (0,1,..,5,4,..,1): frame yang bersebelahan selalu
-            // mirip, termasuk saat flipper berputar kembali ke awal - tidak ada
-            // lompatan. Frame 0 juga dipasang sebagai gambar dasar statis di bawah
-            // flipper supaya celah saat fade tidak memperlihatkan wallpaper.
-            val order = (0 until frames) + (frames - 2 downTo 1)
-            val skyFrames = (0 until frames).map { f ->
-                SkyRenderer.sky(
-                    prefs, variant, f, phase, skyW, skyH, CARD_RADIUS_DP * scale, 1f * scale,
-                    overlays = ornaments.map { (key, rect) -> "${key}_$f" to rect },
+            // -------- ukuran: widget kecil memadatkan isinya --------
+            val narrow = widthDp < NARROW_DP
+            views.setViewVisibility(R.id.widget_title, if (narrow) View.GONE else View.VISIBLE)
+            views.setViewVisibility(R.id.widget_clock_seconds, if (narrow) View.GONE else View.VISIBLE)
+            views.setViewVisibility(R.id.widget_tz, if (narrow) View.GONE else View.VISIBLE)
+            views.setTextViewTextSize(R.id.widget_clock, TypedValue.COMPLEX_UNIT_SP, if (narrow) 26f else 30f)
+            views.setTextViewTextSize(R.id.widget_countdown, TypedValue.COMPLEX_UNIT_SP, if (narrow) 15f else 17f)
+            val showTimeline = heightDp >= TIMELINE_MIN_DP && state != null
+            val showDate = heightDp >= DATE_MIN_DP
+            val showIcons = heightDp >= ICONS_MIN_DP
+            views.setViewVisibility(R.id.widget_timeline, if (showTimeline) View.VISIBLE else View.GONE)
+            views.setViewVisibility(R.id.widget_date, if (showDate) View.VISIBLE else View.GONE)
+            // widget sempit: Terbit (bukan waktu sholat) dilepas supaya lima
+            // waktu lainnya muat utuh
+            val keys = if (narrow) PRAYER_KEYS.filterNot { it == "sunrise" } else PRAYER_KEYS
+            views.setViewVisibility(R.id.cell_sunrise, if (narrow) View.GONE else View.VISIBLE)
+            for (k in keys) {
+                views.setViewVisibility(cellIconId(k), if (showIcons) View.VISIBLE else View.GONE)
+                views.setTextViewTextSize(cellTimeId(k), TypedValue.COMPLEX_UNIT_SP, if (narrow) 10.5f else 11.5f)
+                views.setTextViewTextSize(cellLabelId(k), TypedValue.COMPLEX_UNIT_SP, if (narrow) 6f else 7f)
+                views.setFloat(cellLabelId(k), "setLetterSpacing", if (narrow) 0f else 0.04f)
+            }
+
+            // -------- garis hari --------
+            if (showTimeline) {
+                // kolom sholat sama lebar dengan jarak 3dp (lihat layout)
+                val rowDp = widthDp - 24f
+                val n = keys.size
+                val cellDp = (rowDp - (n - 1) * CELL_GAP_DP) / n
+                val centers = (0 until n).map { i -> (i * (cellDp + CELL_GAP_DP) + cellDp / 2) * density }
+                val times = keys.map { state!!.today.times.getValue(it) }
+                val x = PrayerWidgetArt.timelineX(
+                    times, centers, state!!.now,
+                    state.nextMidnight - WidgetState.ONE_DAY_MS, state.nextMidnight,
+                    rowDp * density,
+                )
+                views.setImageViewBitmap(
+                    R.id.widget_timeline,
+                    PrayerWidgetArt.timeline((rowDp * density).toInt(), (TIMELINE_DP * density).toInt(), x, centers, density),
                 )
             }
-            val arcFrames = (0 until frames).map { f ->
-                if (showSun) SkyRenderer.sunArc(arcW, arcH, state!!.sunProgress, ATLAS_CLOCK_BASE_MS + f * FRAME_STEP_MS, scale)
-                else SkyRenderer.blank(arcW, arcH)
+
+            // -------- ornamen Ramadan / Idulfitri --------
+            views.removeAllViews(R.id.orn_flipper)
+            val ornaments = if (season == null) emptyList() else ornamentRects(
+                context, season, night, state.fireworks, state.data.location, widthDp, heightDp,
+            )
+            if (ornaments.isEmpty()) {
+                views.setImageViewBitmap(R.id.orn_base, PrayerWidgetArt.blank(1, 1))
+            } else {
+                // anggaran memori bitmap RemoteViews (~6 byte/piksel layar):
+                // tiap child flipper di-parcel terpisah walau bitmapnya sama -
+                // urutan bolak-balik = 2*frames-2 child, plus 1 gambar dasar
+                val dm = context.resources.displayMetrics
+                val budget = 6L * dm.widthPixels * dm.heightPixels * 35 / 100
+                var scale = density
+                var frames = ATLAS_FRAMES
+                fun totalBytes(n: Int, s: Float) = (2L * n - 1) * 4L * (widthDp * s).toLong() * (heightDp * s).toLong()
+                while (totalBytes(frames, scale) > budget && scale > 1f) scale = (scale * 0.85f).coerceAtLeast(1f)
+                while (totalBytes(frames, scale) > budget && frames > 2) frames--
+
+                val w = (widthDp * scale).toInt()
+                val h = (heightDp * scale).toInt()
+                val scaled = ornaments.map { (key, r) ->
+                    key to RectF(r.left * scale, r.top * scale, r.right * scale, r.bottom * scale)
+                }
+                val images = (0 until frames).map { f ->
+                    PrayerWidgetArt.ornaments(prefs, w, h, scaled.map { (key, r) -> "${key}_$f" to r })
+                }
+                // urutan bolak-balik (0,1,..,5,4,..,1): frame bersebelahan
+                // selalu mirip, tak ada lompatan saat flipper berputar ulang
+                views.setImageViewBitmap(R.id.orn_base, images[0])
+                for (f in (0 until frames) + (frames - 2 downTo 1)) {
+                    val frame = RemoteViews(context.packageName, R.layout.prayer_widget_frame)
+                    frame.setImageViewBitmap(R.id.frame_image, images[f])
+                    views.addView(R.id.orn_flipper, frame)
+                }
             }
-            views.setImageViewBitmap(R.id.sky_base, skyFrames[0])
-            views.setImageViewBitmap(R.id.arc_base, arcFrames[0])
-            views.removeAllViews(R.id.sky_flipper)
-            views.removeAllViews(R.id.arc_flipper)
-            for (f in order) {
-                val sky = RemoteViews(context.packageName, R.layout.prayer_widget_frame)
-                sky.setImageViewBitmap(R.id.frame_image, skyFrames[f])
-                views.addView(R.id.sky_flipper, sky)
-
-                val arc = RemoteViews(context.packageName, R.layout.prayer_widget_frame)
-                arc.setImageViewBitmap(R.id.frame_image, arcFrames[f])
-                views.addView(R.id.arc_flipper, arc)
-            }
-
-            // -------- warna & latar per fase (padanan `night ? ... : ...` di Flutter) --------
-            val muted = if (night) 0x99C7D2FE.toInt() else 0xFF78716C.toInt()
-            val soft = if (night) 0xB3C7D2FE.toInt() else 0xFF78716C.toInt()
-            val strong = if (night) 0xFFFFFFFF.toInt() else 0xFF1C1917.toInt()
-            val pillFg = if (night) 0xFFEEF2FF.toInt() else 0xFF44403C.toInt()
-
-            views.setTextColor(R.id.widget_title, phase.accent)
-            views.setInt(R.id.widget_location_pill, "setBackgroundResource", if (night) R.drawable.widget_pill_night else R.drawable.widget_pill_day)
-            views.setInt(R.id.widget_location_icon, "setColorFilter", pillFg)
-            views.setTextColor(R.id.widget_location, pillFg)
-            views.setTextColor(R.id.widget_clock, strong)
-            views.setTextColor(R.id.widget_clock_seconds, phase.accent)
-            views.setTextColor(R.id.widget_tz, if (night) 0xCCC7D2FE.toInt() else 0xFF78716C.toInt())
-            views.setTextColor(R.id.widget_date, muted)
-            views.setTextColor(R.id.widget_hijri, phase.accent)
-            views.setTextColor(R.id.widget_next_label, soft)
-            views.setTextColor(R.id.widget_countdown, if (night) 0xFFFFFFFF.toInt() else 0xFF292524.toInt())
 
             // -------- isi --------
             if (state == null) {
@@ -209,7 +220,7 @@ class PrayerWidgetProvider : HomeWidgetProvider() {
                 for (k in PRAYER_KEYS) {
                     views.setTextViewText(cellLabelId(k), PRAYER_LABELS[k]!!.uppercase())
                     views.setTextViewText(cellTimeId(k), "--:--")
-                    styleCell(views, k, isNext = false, isActive = false, night = night)
+                    styleCell(context, views, k, isNext = false, isActive = false)
                 }
                 return views
             }
@@ -219,16 +230,20 @@ class PrayerWidgetProvider : HomeWidgetProvider() {
             views.setString(R.id.widget_clock_seconds, "setTimeZone", state.data.tzId)
             views.setTextViewText(R.id.widget_tz, state.data.tz)
             views.setTextViewText(R.id.widget_date, state.dateLabel)
-            views.setTextViewText(R.id.widget_hijri, if (state.hijriLabel.isEmpty()) "" else "(${state.hijriLabel})")
+            // sempit: "29 Jumadil Awwal 1448 H" -> tanpa tahun supaya utuh
+            views.setTextViewText(
+                R.id.widget_hijri,
+                if (narrow) state.hijriLabel.replace(Regex("""\s+\d+\s*H$"""), "") else state.hijriLabel,
+            )
 
-            views.setTextViewText(R.id.widget_next_label, "MENUJU ${state.labelOf(state.next.key).uppercase()}")
+            val nextName = state.labelOf(state.next.key).uppercase()
+            views.setTextViewText(R.id.widget_next_label, if (narrow) nextName else "MENUJU $nextName")
             // Jumat (laki-laki): pengingat menyegerakan diri ke masjid
             // (HR. Bukhari 877) menggantikan judul kartu sampai Ashar
-            if (state.jumatReminder) {
+            if (state.jumatReminder && !narrow) {
                 views.setTextViewText(R.id.widget_title, "JUMAT · SEGERA KE MASJID")
-                views.setTextViewTextSize(R.id.widget_title, TypedValue.COMPLEX_UNIT_SP, 8f)
+                views.setTextViewTextSize(R.id.widget_title, TypedValue.COMPLEX_UNIT_SP, 8.5f)
                 views.setFloat(R.id.widget_title, "setLetterSpacing", 0.06f)
-                views.setInt(R.id.widget_title, "setMaxLines", 1)
             }
             // Chronometer memakai jam elapsedRealtime, bukan jam dinding
             val base = SystemClock.elapsedRealtime() + (state.next.at - state.now)
@@ -239,31 +254,34 @@ class PrayerWidgetProvider : HomeWidgetProvider() {
                 views.setTextViewText(cellLabelId(k), state.labelOf(k).uppercase())
                 views.setTextViewText(cellTimeId(k), state.today.labels[k] ?: "--:--")
                 styleCell(
-                    views, k,
+                    context, views, k,
                     isNext = k == state.next.key && !state.next.isTomorrow,
                     isActive = k == state.current,
-                    night = night,
                 )
             }
             return views
         }
 
-        /** Padanan `_PrayerCell` di Flutter. */
-        private fun styleCell(views: RemoteViews, key: String, isNext: Boolean, isActive: Boolean, night: Boolean) {
-            val bg = when {
-                isNext -> R.drawable.widget_cell_next
-                night -> if (isActive) R.drawable.widget_cell_night_active else R.drawable.widget_cell_night
-                else -> if (isActive) R.drawable.widget_cell_day_active else R.drawable.widget_cell_day
-            }
-            val labelColor = when {
-                isNext -> 0xD9FFFFFF.toInt()
-                night -> 0xB3C7D2FE.toInt()
-                else -> 0xFF78716C.toInt()
-            }
-            val timeColor = if (isNext || night) 0xFFFFFFFF.toInt() else 0xFF292524.toInt()
-            views.setInt(cellId(key), "setBackgroundResource", bg)
-            views.setTextColor(cellLabelId(key), labelColor)
-            views.setTextColor(cellTimeId(key), timeColor)
+        /**
+         * Sel waktu sholat: berikutnya = pil kaca mint, sedang berjalan =
+         * tulisan & ikon mint, lainnya putih lembut.
+         */
+        private fun styleCell(context: Context, views: RemoteViews, key: String, isNext: Boolean, isActive: Boolean) {
+            val accent = isNext || isActive
+            val soft = context.getColor(if (accent) R.color.widget_mint else R.color.widget_soft)
+            views.setInt(cellId(key), "setBackgroundResource", if (isNext) R.drawable.widget_cell_next else 0)
+            views.setInt(cellIconId(key), "setColorFilter", if (isNext) 0xFFFFFFFF.toInt() else soft)
+            views.setTextColor(cellLabelId(key), if (isNext) 0xFFFFFFFF.toInt() else soft)
+            views.setTextColor(cellTimeId(key), if (isActive && !isNext) soft else 0xFFFFFFFF.toInt())
+        }
+
+        private fun cellIconId(key: String) = when (key) {
+            "fajr" -> R.id.cell_fajr_icon
+            "sunrise" -> R.id.cell_sunrise_icon
+            "dhuhr" -> R.id.cell_dhuhr_icon
+            "asr" -> R.id.cell_asr_icon
+            "maghrib" -> R.id.cell_maghrib_icon
+            else -> R.id.cell_isha_icon
         }
 
         private fun cellId(key: String) = when (key) {
@@ -295,12 +313,12 @@ class PrayerWidgetProvider : HomeWidgetProvider() {
 
         /**
          * Tempat lapisan ornamen (kanvas kecil hasil render Flutter, kunci
-         * `orn_<musim>_<day|night>_<lapisan>`) dalam piksel bitmap langit:
-         * - lampion/ketupat di celah antara judul & pil lokasi - lebar keduanya
-         *   diukur (nama lokasi panjang = pil lebar), dikecilkan bila celahnya
-         *   sempit, dilewati bila terlalu sempit;
-         * - kembang api (malam Idulfitri & takbiran Iduladha) di celah antara tanggal hijriah &
-         *   deretan waktu sholat, hanya bila celahnya cukup tinggi.
+         * `orn_<musim>_<day|night>_<lapisan>`) dalam dp widget:
+         * - lampion/ketupat di celah antara judul & lokasi - lebar keduanya
+         *   diukur (nama lokasi panjang = celah sempit), dikecilkan bila
+         *   celahnya sempit, dilewati bila terlalu sempit;
+         * - kembang api (malam Idulfitri & takbiran Iduladha) di celah antara
+         *   tanggal hijriah & deretan waktu sholat, hanya bila cukup tinggi.
          * Angka dp mengikuti prayer_widget_layout.xml.
          */
         private fun ornamentRects(
@@ -311,41 +329,41 @@ class PrayerWidgetProvider : HomeWidgetProvider() {
             location: String,
             widthDp: Int,
             heightDp: Int,
-            scale: Float,
         ): List<Pair<String, RectF>> {
             val light = if (night) "night" else "day"
             val out = mutableListOf<Pair<String, RectF>>()
 
-            val titleEnd = 14f + textWidthDp(context, context.getString(R.string.widget_title), 9f, 0.18f) + 8f
-            val pill = 9f + 11f + 4f + min(120f, textWidthDp(context, location, 10f, 0f)) + 9f
-            val pillStart = widthDp - 14f - pill - 6f
-            val band = pillStart - titleEnd
-            if (band >= 44f) {
+            val titleEnd = 12f + textWidthDp(context, context.getString(R.string.widget_title), 9.5f, 0.09f) + 8f
+            val place = 11f + 3f + min(120f, textWidthDp(context, location, 10f, 0f))
+            val placeStart = widthDp - 12f - place - 8f
+            val band = placeStart - titleEnd
+            // widget sempit: judul disembunyikan & lokasi pindah ke kiri - tak ada celah
+            if (widthDp >= NARROW_DP && band >= 44f) {
                 val w = min(band, 120f)
                 val h = w * 72f / 120f
                 val left = titleEnd + (band - w) / 2f
-                out += "orn_${season}_${light}_hangers" to RectF(left * scale, 0f, (left + w) * scale, h * scale)
+                out += "orn_${season}_${light}_hangers" to RectF(left, 0f, left + w, h)
             }
 
             if (night && fireworks) {
-                val top = 96f
-                val gap = heightDp - 44f - top
+                val top = FIREWORKS_TOP_DP
+                val gap = heightDp - CELLS_HEIGHT_DP - top
                 if (gap >= 30f) {
                     val h = min(gap, 56f)
                     val w = min(h * 200f / 56f, widthDp * 0.6f)
                     val y = top + (gap - h) / 2f
-                    out += "orn_${season}_night_fireworks" to RectF(16f * scale, y * scale, (16f + w) * scale, (y + h) * scale)
+                    out += "orn_${season}_night_fireworks" to RectF(16f, y, 16f + w, y + h)
                 }
             }
             return out
         }
 
-        /** Lebar teks tebal [sp] dengan jarak huruf [spacing] em, dalam dp. */
+        /** Lebar teks sans-serif-medium [sp] dengan jarak huruf [spacing] em, dalam dp. */
         private fun textWidthDp(context: Context, text: String, sp: Float, spacing: Float): Float {
             val metrics = context.resources.displayMetrics
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, metrics)
-                typeface = Typeface.DEFAULT_BOLD
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 letterSpacing = spacing
             }
             return paint.measureText(text) / metrics.density
@@ -368,7 +386,7 @@ class PrayerWidgetProvider : HomeWidgetProvider() {
 
     /**
      * Refresh berikutnya: waktu sholat berikutnya (+1 dtk), tengah malam,
-     * atau jeda rutin - 10 mnt siang (matahari bergeser), 30 mnt malam.
+     * atau jeda rutin - 10 mnt siang (titik garis hari bergeser), 30 mnt malam.
      * Alarm tak-eksak: cukup, tidak butuh izin khusus, hemat baterai.
      */
     private fun scheduleNextRefresh(context: Context, state: WidgetState?) {

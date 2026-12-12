@@ -1,10 +1,10 @@
 import 'dart:convert';
+import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:home_widget/home_widget.dart';
 
 import '../models/prayer_models.dart';
-import '../widgets/prayer_widget_sky_frame.dart';
+import '../widgets/prayer_widget_ornament_frame.dart';
 import '../widgets/sky/seasonal_ornaments.dart';
 import 'hijri_calendar.dart';
 import 'prayer_calculator.dart';
@@ -21,27 +21,22 @@ const _androidRamadanWidgetName = 'RamadanWidgetProvider';
 /// tidak dibuka berhari-hari.
 const _scheduleDays = 7;
 
-/// Atlas langit: naikkan angka ini bila rupa langit/ukuran frame berubah,
-/// supaya frame lama di perangkat pengguna dirender ulang.
-const _atlasVersion = '3';
-
-/// Jumlah frame animasi per fase. Kotlin menyilangkan (crossfade) frame-frame
-/// ini lewat `ViewFlipper` dengan jeda [_atlasFrameStepMs] - jadi sampel
-/// animasinya juga diambil tiap sekian ms supaya gerak awan & kelip bintang
-/// terasa menyambung.
+/// Jumlah frame animasi ornamen musiman. Kotlin menyilangkan (crossfade)
+/// frame-frame ini lewat `ViewFlipper` dengan jeda [_atlasFrameStepMs] -
+/// jadi sampel animasinya juga diambil tiap sekian ms supaya gerak lampion &
+/// kembang api terasa menyambung.
 const atlasFrames = 6;
 const _atlasFrameStepMs = 1400.0;
-const _atlasFrameSize = Size(360, 220);
-const _atlasPixelRatio = 2.0;
 
-/// Enam varian langit: lima fase hari + malam larut (lampu kota padam).
-const _atlasVariants = <(String, DayPhase, bool)>[
-  ('dawn', DayPhase.dawn, false),
-  ('morning', DayPhase.morning, false),
-  ('noon', DayPhase.noon, false),
-  ('dusk', DayPhase.dusk, false),
-  ('night', DayPhase.night, false),
-  ('nightquiet', DayPhase.night, true),
+/// Kunci atlas langit lama (latar widget sebelum tema transparan, s/d 1.19.2)
+/// - hanya untuk dibersihkan dari perangkat pengguna.
+const _oldSkyVariants = [
+  'dawn',
+  'morning',
+  'noon',
+  'dusk',
+  'night',
+  'nightquiet',
 ];
 
 const _tzId = {
@@ -50,8 +45,6 @@ const _tzId = {
   TimezoneCode.wit: 'Asia/Jayapura',
 };
 
-bool _renderingAtlas = false;
-
 /// Versi ornamen musiman (lampion/ketupat/kembang api) - naikkan bila
 /// rupanya berubah. Frame-nya hanya dirender bila Ramadan/Idulfitri jatuh
 /// dalam [_scheduleDays] hari ke depan, jadi di luar musim tidak ada beban.
@@ -59,14 +52,13 @@ const _ornamentVersion = '1';
 
 /// Menuliskan jadwal sholat [_scheduleDays] hari ke depan + lokasi ke
 /// penyimpanan yang dibaca widget layar utama Android (`home_widget`), lalu
-/// memicu widget itu memuat ulang. Sekali saja (per versi atlas) juga
-/// merender frame-frame langit yang dipakai widget sebagai latar animasi.
+/// memicu widget itu memuat ulang. Saat Ramadan/Idulfitri mendekat, frame
+/// ornamen musimannya juga dirender sekali.
 ///
-/// Widget layar utama tidak bisa menjalankan Flutter, jadi kartunya disusun
-/// ulang secara native di `PrayerWidgetProvider.kt`: latar langit dari atlas
-/// PNG ini (disilangkan `ViewFlipper` supaya awan/bintang terasa hidup),
-/// busur matahari digambar Canvas native, jam & hitung mundurnya `TextClock`
-/// + `Chronometer` yang berdetik sendiri tanpa aplikasi berjalan.
+/// Widget layar utama tidak bisa menjalankan Flutter, jadi tampilannya
+/// (transparan) disusun native di `PrayerWidgetProvider.kt`: busur matahari
+/// digambar Canvas native, jam & hitung mundurnya `TextClock` +
+/// `Chronometer` yang berdetik sendiri tanpa aplikasi berjalan.
 ///
 /// Dipanggil setiap kali jadwal atau lokasi (kemungkinan) berubah - lihat
 /// `PrayerTimesCard` - BUKAN setiap detik.
@@ -166,7 +158,7 @@ Future<void> syncPrayerHomeWidget({
       jsonEncode({'tzId': _tzId[tz], 'items': ramadans}),
     );
 
-    await _ensureSkyAtlas();
+    await _removeOldSkyAtlas();
     await _ensureOrnaments(seasons..remove(SkySeason.normal));
 
     await HomeWidget.updateWidget(androidName: _androidWidgetName);
@@ -177,43 +169,32 @@ Future<void> syncPrayerHomeWidget({
   }
 }
 
-/// Merender atlas langit bila belum ada / versinya beda. Render offscreen
-/// satu per satu dengan jeda kecil supaya UI tidak tersendat.
-Future<void> _ensureSkyAtlas() async {
-  if (_renderingAtlas) return;
+/// Widget kini transparan: atlas langit lama (36 PNG) tak terpakai lagi.
+/// Berkas & kuncinya dihapus sekali saja, ditandai kunci versinya.
+Future<void> _removeOldSkyAtlas() async {
   final have = await HomeWidget.getWidgetData<String>('sky_atlas_version');
-  if (have == _atlasVersion) return;
-
-  _renderingAtlas = true;
-  try {
-    for (final (name, phase, quiet) in _atlasVariants) {
-      for (var f = 0; f < atlasFrames; f++) {
-        await HomeWidget.renderFlutterWidget(
-          PrayerWidgetSkyFrame(
-            phase: phase,
-            quiet: quiet,
-            // mulai agak jauh dari 0 supaya semua elemen (delay negatif ala
-            // CSS) sudah "berjalan" - bukan pose awal yang seragam
-            clockMs: 20000 + f * _atlasFrameStepMs,
-            size: _atlasFrameSize,
-          ),
-          key: 'sky_${name}_$f',
-          logicalSize: _atlasFrameSize,
-          pixelRatio: _atlasPixelRatio,
-        );
-        await Future<void>.delayed(const Duration(milliseconds: 40));
+  if (have == null) return;
+  for (final name in _oldSkyVariants) {
+    for (var f = 0; f < atlasFrames; f++) {
+      final key = 'sky_${name}_$f';
+      final path = await HomeWidget.getWidgetData<String>(key);
+      if (path != null) {
+        try {
+          await File(path).delete();
+        } on FileSystemException {
+          // sudah tidak ada - cukup hapus kuncinya
+        }
       }
+      await HomeWidget.saveWidgetData<String>(key, null);
     }
-    await HomeWidget.saveWidgetData<String>('sky_atlas_version', _atlasVersion);
-  } finally {
-    _renderingAtlas = false;
   }
+  await HomeWidget.saveWidgetData<String>('sky_atlas_version', null);
 }
 
 /// Merender frame ornamen (latar transparan, kanvas kecil) untuk [seasons]
 /// yang belum ada: siang & malam, [atlasFrames] frame per lapisan, kunci
 /// `orn_<musim>_<day|night>_<hangers|fireworks>_<frame>` - ditempatkan
-/// `PrayerWidgetProvider.kt` di atas frame langit biasa.
+/// `PrayerWidgetProvider.kt` di atas widget Jadwal Sholat yang transparan.
 Future<void> _ensureOrnaments(Set<SkySeason> seasons) async {
   if (seasons.isEmpty) return;
   final have = await HomeWidget.getWidgetData<String>('orn_version');

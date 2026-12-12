@@ -111,7 +111,7 @@ Lima widget Android yang tetap hidup tanpa membuka aplikasi:
 
 | Widget | Isi |
 |---|---|
-| **Jadwal Sholat** | Jam berjalan, hitung mundur, langit sesuai waktu, busur matahari |
+| **Jadwal Sholat** | Jam berjalan, hitung mundur, enam waktu sholat dengan garis hari |
 | **Ibadah Harian** | Checklist lima waktu yang bisa dicentang langsung dari layar utama |
 | **Tilawah Al-Qur'an** | Progres khatam, target hari ini, grafik bacaan 7 hari |
 | **Semangat Sholat** | Pesan santai sesuai waktu sholat saat ini + lima waktu |
@@ -148,9 +148,9 @@ Lima widget Android yang tetap hidup tanpa membuka aplikasi:
 | Notifikasi | flutter_local_notifications · timezone |
 | Lainnya | geolocator · shared_preferences · share_plus · file_picker |
 
-Animasi langit di kartu jadwal sholat digambar dengan `CustomPainter`, lalu
-dirender menjadi frame gambar untuk widget layar utama sehingga widget tetap
-terlihat hidup tanpa menguras baterai.
+Animasi langit di kartu jadwal sholat digambar dengan `CustomPainter`. Widget
+layar utama bertema transparan (menyatu dengan wallpaper) dan digambar native,
+jadi jam & hitung mundurnya tetap berjalan tanpa menguras baterai.
 
 ## Menjalankan proyek
 

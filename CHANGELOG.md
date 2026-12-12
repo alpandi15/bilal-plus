@@ -4,6 +4,19 @@ Aturan nomor versi: angka terakhir untuk perbaikan & fitur kecil, angka
 tengah untuk banyak fitur baru sekaligus, angka pertama hanya bila perlu
 pembaruan wajib. Angka di belakang `+` adalah nomor build (selalu naik).
 
+## 1.19.3 (build 37) · 12 Desember 2026
+
+- Widget **Jadwal Sholat** kini bertema tembus pandang seperti widget
+  lainnya: jam besar, tanggal Masehi & Hijriah, hitung mundur, dan enam
+  waktu sholat dengan ikonnya. Waktu berikutnya ditandai pil mint.
+- **Garis hari** baru di atas enam waktu sholat: titik "sekarang" bergeser
+  dari waktu ke waktu, termasuk di malam hari.
+- Di widget kecil (3x2), Terbit disembunyikan supaya lima waktu sholat
+  tampil utuh. Lampion Ramadan & kembang api Idulfitri tetap muncul di
+  musimnya.
+- Aplikasi tidak lagi menyimpan gambar langit untuk widget, jadi penyimpanan
+  sedikit lebih lega.
+
 ## 1.19.2 (build 36) · 12 Desember 2026
 
 - Widget **Ibadah Harian**, **Hafalan**, dan **Ayat Hari Ini** kini ikut

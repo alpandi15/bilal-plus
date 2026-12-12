@@ -7,18 +7,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rindu_ramadan/services/home_widget_service_io.dart';
 
 /// Memastikan sinkronisasi widget layar utama benar-benar menghasilkan
-/// jadwal kemarin dan 7 hari sejak hari ini + atlas langit.
-/// channel `home_widget` & `path_provider` dipalsukan supaya bisa jalan di
-/// mesin uji. Folder keluarannya bisa dipakai memeriksa gambar secara
-/// visual: set env ATLAS_OUT_DIR.
+/// jadwal kemarin dan 7 hari sejak hari ini, dan membersihkan atlas langit
+/// lama (widget kini transparan). Channel `home_widget` & `path_provider`
+/// dipalsukan supaya bisa jalan di mesin uji.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('sync widget menulis jadwal kemarin dan 7 hari ke depan', () async {
-    final outDir =
-        Platform.environment['ATLAS_OUT_DIR'] ??
-        Directory.systemTemp.createTempSync('atlas').path;
-    final store = <String, Object?>{};
+    final outDir = Directory.systemTemp.createTempSync('widget').path;
+    // atlas langit dari versi lama (s/d 1.19.2) masih tersimpan di perangkat
+    final oldFrame = File('$outDir/sky_dawn_0.png')
+      ..writeAsBytesSync([1, 2, 3]);
+    final store = <String, Object?>{
+      'sky_atlas_version': '3',
+      'sky_dawn_0': oldFrame.path,
+      'sky_nightquiet_5': '$outDir/sudah-tidak-ada.png',
+    };
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
@@ -59,7 +63,6 @@ void main() {
     expect(days[1], contains('fajr'));
     expect(days[1]['hijri'], contains(' H'));
     expect(days[1]['hijriAfterMaghrib'], contains(' H'));
-    expect(store['sky_atlas_version'], isNotNull);
 
     // Ramadan untuk widget hitung mundur: 3 berurutan (termasuk yang baru
     // selesai bila masih suasana Idulfitri) lengkap dengan status tanggal
@@ -69,19 +72,11 @@ void main() {
     expect(items[1]['hijriYear'], items[0]['hijriYear'] + 1);
     expect(items.first.keys, containsAll(['tentative', 'overridden']));
 
-    for (final v in [
-      'dawn',
-      'morning',
-      'noon',
-      'dusk',
-      'night',
-      'nightquiet',
-    ]) {
-      for (var f = 0; f < atlasFrames; f++) {
-        final path = store['sky_${v}_$f'] as String?;
-        expect(path, isNotNull, reason: 'sky_${v}_$f');
-        expect(File(path!).lengthSync(), greaterThan(1000), reason: path);
-      }
-    }
+    // atlas lama dihapus: berkas & kuncinya, tanpa merender yang baru
+    expect(oldFrame.existsSync(), isFalse);
+    expect(
+      store.entries.where((e) => e.key.startsWith('sky_') && e.value != null),
+      isEmpty,
+    );
   });
 }
