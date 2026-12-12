@@ -107,24 +107,33 @@ dan kembang api.
 
 ## Widget layar utama
 
-Lima widget Android yang tetap hidup tanpa membuka aplikasi:
+Delapan widget Android bertema transparan (menyatu dengan wallpaper) yang
+tetap hidup tanpa membuka aplikasi:
 
 | Widget | Isi |
 |---|---|
+| **Jam Hijriah** | Jam besar, tanggal Masehi & Hijriah, ayat harian, hitung mundur sholat |
 | **Jadwal Sholat** | Jam berjalan, hitung mundur, enam waktu sholat dengan garis hari |
-| **Ibadah Harian** | Checklist lima waktu yang bisa dicentang langsung dari layar utama |
+| **Ibadah Harian** | Checklist lima waktu & ibadah lain yang bisa dicentang dari layar utama |
 | **Tilawah Al-Qur'an** | Progres khatam, target hari ini, grafik bacaan 7 hari |
 | **Semangat Sholat** | Pesan santai sesuai waktu sholat saat ini + lima waktu |
+| **Hafalan Al-Qur'an** | Ayat berikutnya yang belum hafal; tutup untuk menguji, tandai hafal |
+| **Ayat Harian** | Satu ayat setiap hari dengan font mushaf & terjemahannya |
 | **Hitung Mundur Ramadan** | Sisa hari menuju Ramadan / hari ke-n Ramadan / Idulfitri |
 
 <p align="center">
   <img src="docs/screenshots/widget-jadwal-sholat.webp" width="420" alt="Widget jadwal sholat">
+  <br><br>
+  <img src="docs/screenshots/widget-jam-hijriah.webp" width="420" alt="Widget jam Hijriah">
   <br><br>
   <img src="docs/screenshots/widget-ibadah.webp" width="160" alt="Widget ibadah harian">
   <img src="docs/screenshots/widget-quran.webp" width="160" alt="Widget Al-Qur'an">
   <img src="docs/screenshots/widget-ramadan.webp" width="160" alt="Widget hitung mundur Ramadan">
   <br><br>
   <img src="docs/screenshots/widget-semangat.webp" width="340" alt="Widget semangat sholat">
+  <br><br>
+  <img src="docs/screenshots/widget-hafalan.webp" width="340" alt="Widget hafalan Al-Qur'an">
+  <img src="docs/screenshots/widget-ayat.webp" width="340" alt="Widget ayat harian">
 </p>
 
 ## Privasi
